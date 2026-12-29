@@ -1,27 +1,91 @@
 // MathInk Function Grapher & Calculus Oxy + Grade-12 Variation Table (BBT chuẩn SGK)
 import { compile } from 'mathjs';
+import katex from 'katex';
 
 const QUICK_SYMBOLS = [
-  { label: 'x²', val: 'x^2' },
-  { label: 'x³', val: 'x^3' },
-  { label: '^', val: '^' },
-  { label: '√()', val: 'sqrt()' },
-  { label: '|x|', val: 'abs(x)' },
-  { label: '()', val: '()' },
-  { label: '/', val: '/' },
-  { label: 'π', val: 'pi' },
-  { label: 'sin', val: 'sin(x)' },
-  { label: 'cos', val: 'cos(x)' },
-  { label: 'tan', val: 'tan(x)' },
-  { label: 'ln', val: 'log(x)' },
-  { label: 'log', val: 'log10(x)' },
-  { label: 'eˣ', val: 'exp(x)' },
-  { label: 'x', val: 'x' }
+  { tex: 'x^2', val: 'x^2' },
+  { tex: 'x^3', val: 'x^3' },
+  { tex: 'x^n', val: '^' },
+  { tex: '\\sqrt{\\Box}', val: 'sqrt()' },
+  { tex: '|x|', val: 'abs(x)' },
+  { tex: '(\\Box)', val: '()' },
+  { tex: '\\frac{a}{b}', val: '/' },
+  { tex: '\\pi', val: 'pi' },
+  { tex: '\\sin', val: 'sin(x)' },
+  { tex: '\\cos', val: 'cos(x)' },
+  { tex: '\\tan', val: 'tan(x)' },
+  { tex: '\\ln', val: 'ln(x)' },
+  { tex: '\\log', val: 'log10(x)' },
+  { tex: 'e^x', val: 'exp(x)' },
+  { tex: 'x', val: 'x' }
 ];
 
-const GRAPH_PRESETS = ['2x+1', 'x^2', 'x^3-3x', 'x^4-2x^2', '(2x+1)/(x-1)', 'sin(x)', '1/x', 'sqrt(x)'];
-const BBT_PRESETS = ['x^3-3x', 'x^4-2x^2', '(2x+1)/(x-1)', '(x^2-x+1)/(x-1)', 'x^2-2', '-x^3+3x^2', 'sqrt(4-x^2)', 'ln(x)'];
+const GRAPH_PRESETS = [
+  { expr: '2x+1', tex: '2x+1' },
+  { expr: 'x^2', tex: 'x^2' },
+  { expr: 'x^3-3x', tex: 'x^3-3x' },
+  { expr: 'x^4-2x^2', tex: 'x^4-2x^2' },
+  { expr: '(2x+1)/(x-1)', tex: '\\frac{2x+1}{x-1}' },
+  { expr: 'sin(x)', tex: '\\sin x' },
+  { expr: '1/x', tex: '\\frac{1}{x}' },
+  { expr: 'sqrt(x)', tex: '\\sqrt{x}' }
+];
+
+const BBT_PRESETS = [
+  { expr: 'x^3-3x', tex: 'x^3-3x' },
+  { expr: 'x^4-2x^2', tex: 'x^4-2x^2' },
+  { expr: '(2x+1)/(x-1)', tex: '\\frac{2x+1}{x-1}' },
+  { expr: '(x^2-x+1)/(x-1)', tex: '\\frac{x^2-x+1}{x-1}' },
+  { expr: 'x^2-2', tex: 'x^2-2' },
+  { expr: '-x^3+3x^2', tex: '-x^3+3x^2' },
+  { expr: 'sqrt(4-x^2)', tex: '\\sqrt{4-x^2}' },
+  { expr: 'ln(x)', tex: '\\ln x' }
+];
+
 const FUNC_COLORS = ['#0f4c81', '#dc2626', '#15803d', '#9333ea', '#ea580c'];
+
+function texHtml(tex) {
+  try {
+    return katex.renderToString(tex, { throwOnError: false, displayMode: false });
+  } catch {
+    return tex;
+  }
+}
+
+// Convert user-typed expression to KaTeX string for textbook live preview
+function exprToLatex(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\s*\*\s*/g, '');
+  // Convert simple parenthesized fraction (num)/(den)
+  s = s.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
+  s = s.replace(/([a-zA-Z0-9^]+)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
+  s = s.replace(/\(([^()]+)\)\s*\/\s*([a-zA-Z0-9^]+)/g, '\\frac{$1}{$2}');
+  s = s.replace(/\b(\d+)\s*\/\s*([a-zA-Z0-9]+)\b/g, '\\frac{$1}{$2}');
+  s = s.replace(/\bsqrt\(([^()]+)\)/gi, '\\sqrt{$1}');
+  s = s.replace(/\babs\(([^()]+)\)/gi, '|$1|');
+  s = s.replace(/\bexp\(([^()]+)\)/gi, 'e^{$1}');
+  s = s.replace(/\blog10\(/gi, '\\log(');
+  s = s.replace(/\blog\(/gi, '\\ln(');
+  s = s.replace(/\b(sin|cos|tan|ln)\(/gi, '\\$1(');
+  s = s.replace(/\bpi\b/gi, '\\pi');
+  s = s.replace(/\^\(([^()]+)\)/g, '^{$1}');
+  s = s.replace(/\^([0-9a-zA-Z+-]+)/g, '^{$1}');
+  return s;
+}
+
+// Convert raw expression to clean Unicode math for canvas legend
+function toPrettyMath(raw) {
+  const supMap = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', 'x': 'ˣ', 'n': 'ⁿ' };
+  return String(raw || '')
+    .trim()
+    .replace(/\s*\*\s*/g, '')
+    .replace(/\^([0-9xn-]+)/g, (_, p) => p.split('').map((c) => supMap[c] || c).join(''))
+    .replace(/\bsqrt\(/gi, '√(')
+    .replace(/\bpi\b/gi, 'π')
+    .replace(/\blog10\(/gi, 'log(')
+    .replace(/-/g, '−');
+}
 
 function normalizeExpr(raw) {
   return raw
@@ -151,7 +215,7 @@ function simpsonIntegral(fn, a, b, n = 200) {
 
 export function openGraphModal({ modalRoot, onInsert, onClose }) {
   const state = {
-    funcs: ['x^3 - 3*x + 1'],
+    funcs: ['x^3 - 3x + 1'],
     xMin: -5,
     xMax: 5,
     yMin: -5,
@@ -241,20 +305,27 @@ export function openGraphModal({ modalRoot, onInsert, onClose }) {
   function renderFnInputs() {
     fnListEl.innerHTML = '';
     state.funcs.forEach((expr, i) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:6px;';
-      row.innerHTML = `
-        <span style="width:12px;height:12px;border-radius:50%;background:${FUNC_COLORS[i % FUNC_COLORS.length]};flex-shrink:0;"></span>
-        <span style="font-family:var(--font-mono);font-weight:700;font-size:12.5px;">y${i + 1} =</span>
-        <input class="input input-mono" data-idx="${i}" value="${expr.replace(/"/g, '&quot;')}" placeholder="vd: x^3 - 3x + 1"/>
-        ${state.funcs.length > 1 ? `<button class="mini-btn danger" data-del="${i}">✕</button>` : ''}
+      const sub = '₁₂₃₄₅'[i] || String(i + 1);
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="width:10px;height:10px;border-radius:3px;background:${FUNC_COLORS[i % FUNC_COLORS.length]};flex-shrink:0;"></span>
+          <span style="font-weight:700;font-size:13.5px;white-space:nowrap;flex-shrink:0;min-width:34px;">y${sub} =</span>
+          <input class="input" data-idx="${i}" value="${expr.replace(/"/g, '&quot;')}" placeholder="vd: x^3 - 3x + 1"/>
+          ${state.funcs.length > 1 ? `<button class="mini-btn danger" data-del="${i}">✕</button>` : ''}
+        </div>
+        <div class="math-live-preview" data-prev="${i}">${expr.trim() ? texHtml(`y_${i + 1} = ${exprToLatex(expr)}`) : ''}</div>
       `;
-      fnListEl.appendChild(row);
+      fnListEl.appendChild(wrap);
     });
     fnListEl.querySelectorAll('input').forEach((inp) => {
       inp.addEventListener('focus', () => { state.activeInputIdx = Number(inp.dataset.idx); });
       inp.addEventListener('input', () => {
-        state.funcs[Number(inp.dataset.idx)] = inp.value;
+        const idx = Number(inp.dataset.idx);
+        state.funcs[idx] = inp.value;
+        const prev = fnListEl.querySelector(`[data-prev="${idx}"]`);
+        if (prev) prev.innerHTML = inp.value.trim() ? texHtml(`y_${idx + 1} = ${exprToLatex(inp.value)}`) : '';
         drawPreview();
       });
     });
@@ -434,25 +505,26 @@ export function openGraphModal({ modalRoot, onInsert, onClose }) {
     });
     ctx.restore();
 
-    // Legend pills
+    // Legend tags (pure Unicode math)
     let ly = pad + 14;
     state.funcs.forEach((expr, i) => {
       if (!expr.trim()) return;
-      const label = `y${i + 1} = ${expr}`;
-      ctx.font = '600 12px "JetBrains Mono", monospace';
+      const sub = '₁₂₃₄₅'[i] || String(i + 1);
+      const label = `y${sub} = ${toPrettyMath(expr)}`;
+      ctx.font = 'italic 600 13.5px "Cambria Math", "Plus Jakarta Sans", serif';
       const tw = ctx.measureText(label).width + 26;
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
       ctx.strokeStyle = '#cbd5e1';
       ctx.lineWidth = 1;
-      ctx.fillRect(pad + 8, ly - 12, tw, 20);
-      ctx.strokeRect(pad + 8, ly - 12, tw, 20);
+      ctx.fillRect(pad + 8, ly - 13, tw, 22);
+      ctx.strokeRect(pad + 8, ly - 13, tw, 22);
       ctx.fillStyle = FUNC_COLORS[i % FUNC_COLORS.length];
       ctx.beginPath();
-      ctx.arc(pad + 18, ly - 2, 4, 0, Math.PI * 2);
+      ctx.arc(pad + 18, ly - 2, 3.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.fillText(label, pad + 27, ly + 2);
-      ly += 24;
+      ly += 25;
     });
 
     // Extrema callouts on y1
@@ -547,12 +619,12 @@ export function openGraphModal({ modalRoot, onInsert, onClose }) {
       : 'Nhập hàm số hợp lệ để xem trước đồ thị.';
   }
 
-  // Bind quick symbols & presets
+  // Bind quick symbols & presets (rendered with KaTeX pure math!)
   const symWrap = modalRoot.querySelector('#g-syms');
   QUICK_SYMBOLS.forEach((s) => {
     const b = document.createElement('button');
-    b.className = 'chip';
-    b.textContent = s.label;
+    b.className = 'chip math-chip';
+    b.innerHTML = texHtml(s.tex);
     b.addEventListener('click', () => {
       const idx = state.activeInputIdx;
       state.funcs[idx] = (state.funcs[idx] || '') + s.val;
@@ -565,10 +637,10 @@ export function openGraphModal({ modalRoot, onInsert, onClose }) {
   const preWrap = modalRoot.querySelector('#g-presets');
   GRAPH_PRESETS.forEach((p) => {
     const b = document.createElement('button');
-    b.className = 'chip';
-    b.textContent = p;
+    b.className = 'chip math-chip';
+    b.innerHTML = texHtml(p.tex);
     b.addEventListener('click', () => {
-      state.funcs[state.activeInputIdx] = p;
+      state.funcs[state.activeInputIdx] = p.expr;
       renderFnInputs();
       drawPreview();
     });
@@ -661,7 +733,8 @@ export function openBBTModal({ modalRoot, onInsert, onClose }) {
           <div>
             <div class="field">
               <label>Hàm số khảo sát y = f(x)</label>
-              <input class="input input-mono" id="bbt-expr" value="${state.expr}"/>
+              <input class="input" id="bbt-expr" value="${state.expr}"/>
+              <div class="math-live-preview" id="bbt-live-math">${texHtml(`y = ${exprToLatex(state.expr)}`)}</div>
             </div>
             <div class="field">
               <label>Chèn nhanh ký hiệu</label>
@@ -958,15 +1031,21 @@ export function openBBTModal({ modalRoot, onInsert, onClose }) {
     return fmtNum(v);
   }
 
-  // Bind UI controls
+  // Bind UI controls (KaTeX math chips!)
+  const bbtLive = modalRoot.querySelector('#bbt-live-math');
+  const syncBbtMath = () => {
+    if (bbtLive) bbtLive.innerHTML = state.expr.trim() ? texHtml(`y = ${exprToLatex(state.expr)}`) : '';
+  };
+
   const symWrap = modalRoot.querySelector('#bbt-syms');
   QUICK_SYMBOLS.forEach((s) => {
     const b = document.createElement('button');
-    b.className = 'chip';
-    b.textContent = s.label;
+    b.className = 'chip math-chip';
+    b.innerHTML = texHtml(s.tex);
     b.addEventListener('click', () => {
       exprInp.value += s.val;
       state.expr = exprInp.value;
+      syncBbtMath();
       drawBBT();
     });
     symWrap.appendChild(b);
@@ -975,11 +1054,12 @@ export function openBBTModal({ modalRoot, onInsert, onClose }) {
   const preWrap = modalRoot.querySelector('#bbt-presets');
   BBT_PRESETS.forEach((p) => {
     const b = document.createElement('button');
-    b.className = 'chip';
-    b.textContent = p;
+    b.className = 'chip math-chip';
+    b.innerHTML = texHtml(p.tex);
     b.addEventListener('click', () => {
-      exprInp.value = p;
-      state.expr = p;
+      exprInp.value = p.expr;
+      state.expr = p.expr;
+      syncBbtMath();
       drawBBT();
     });
     preWrap.appendChild(b);
@@ -1018,7 +1098,7 @@ export function openBBTModal({ modalRoot, onInsert, onClose }) {
     colWrap.appendChild(b);
   });
 
-  exprInp.addEventListener('input', () => { state.expr = exprInp.value; drawBBT(); });
+  exprInp.addEventListener('input', () => { state.expr = exprInp.value; syncBbtMath(); drawBBT(); });
   modalRoot.querySelector('#bbt-mode-all').addEventListener('click', (e) => {
     state.mode = 'all';
     segBox.classList.add('hidden');

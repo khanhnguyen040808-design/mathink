@@ -575,6 +575,39 @@ export async function importDocumentToBoard(file, engine, { splitQuestions = fal
   }
 }
 
+// Direct full-bleed PDF annotation mode (Inkodo-style: each PDF page is the locked page background)
+export async function importPdfAsBackground(file, engine, { onToast }) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const total = Math.min(pdf.numPages, 50);
+  onToast?.(`Đang mở đề PDF (${total} trang)...`);
+  const pages = [];
+  for (let p = 1; p <= total; p++) {
+    const page = await pdf.getPage(p);
+    const vp = page.getViewport({ scale: 1.55 });
+    const cv = document.createElement('canvas');
+    cv.width = vp.width;
+    cv.height = vp.height;
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    pages.push({
+      id: `pdf_${Date.now()}_${p}`,
+      bgImage: cv.toDataURL('image/jpeg', 0.88),
+      strokes: [],
+      objects: []
+    });
+  }
+  engine.loadDocument({
+    id: null,
+    title: file.name.replace(/\.pdf$/i, ''),
+    subject: engine.doc.subject || 'Toán học',
+    paperType: 'blank',
+    showMarginTitle: false,
+    pages
+  });
+  engine.fitWidth();
+  onToast?.(`Đã mở ${total} trang PDF — viết thẳng lên đề!`);
+}
+
 // ==================== 4. ANSWER CURTAIN ====================
 
 export class AnswerCurtainWidget {

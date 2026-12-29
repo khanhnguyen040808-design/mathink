@@ -12,7 +12,7 @@ import { SHAPE_CATALOG, SHAPE_TABS, getShapeIconSvg } from './modules/shapes.js'
 import { GeometryToolkit } from './modules/geometryTools.js';
 import { openGraphModal, openBBTModal } from './modules/graphAndBBT.js';
 import {
-  openFormulaModal, PdfCropperWidget, importDocumentToBoard,
+  openFormulaModal, PdfCropperWidget, importDocumentToBoard, importPdfAsBackground,
   AnswerCurtainWidget, CountdownTimerWidget, FloatingWebWidget, LectureRecorderWidget
 } from './modules/teachingTools.js';
 
@@ -296,6 +296,7 @@ $('btn-menu').addEventListener('click', (e) => {
       <button class="menu-item" id="m-open-file"><i data-lucide="file-up"></i> Mở tệp .mathink từ máy</button>
       <div class="menu-divider"></div>
       <div class="pop-title">Đề bài &amp; Tài liệu</div>
+      <button class="menu-item" id="m-pdf-bg"><i data-lucide="file-text"></i> Mở PDF viết trực tiếp (nguyên trang)</button>
       <button class="menu-item" id="m-pdf-crop"><i data-lucide="scissors"></i> Cắt từng câu từ PDF</button>
       <button class="menu-item" id="m-split-doc"><i data-lucide="file-spreadsheet"></i> Tách câu đề bài &amp; Chừa chỗ chữa</button>
       <button class="menu-item" id="m-import-doc"><i data-lucide="file-input"></i> Nhập đề bài (PDF / Word / TXT / Ảnh)</button>
@@ -308,6 +309,7 @@ $('btn-menu').addEventListener('click', (e) => {
   pop.querySelector('#m-library').addEventListener('click', () => { closePopover(); openLibraryModal(); });
   pop.querySelector('#m-save').addEventListener('click', () => { closePopover(); openSaveExportModal(); });
   pop.querySelector('#m-open-file').addEventListener('click', () => { closePopover(); $('input-open-mathink').click(); });
+  pop.querySelector('#m-pdf-bg').addEventListener('click', () => { closePopover(); $('input-pdf-bg').click(); });
   pop.querySelector('#m-pdf-crop').addEventListener('click', () => { closePopover(); pdfCropper.open(); });
   pop.querySelector('#m-split-doc').addEventListener('click', () => { closePopover(); $('input-split-doc').click(); });
   pop.querySelector('#m-import-doc').addEventListener('click', () => { closePopover(); $('input-import-doc').click(); });
@@ -496,6 +498,7 @@ $('btn-utils').addEventListener('click', (e) => {
     `
       <div class="pop-title">Tiện ích giảng dạy</div>
       <button class="menu-item" id="u-katex"><i data-lucide="sigma"></i> Chèn chữ &amp; Công thức Toán (KaTeX)</button>
+      <button class="menu-item" id="u-pdf-bg"><i data-lucide="file-text"></i> Mở PDF viết trực tiếp (nguyên trang)</button>
       <button class="menu-item" id="u-pdf-crop"><i data-lucide="scissors"></i> Cắt từng câu từ PDF</button>
       <button class="menu-item" id="u-split"><i data-lucide="columns-2"></i> Tách câu đề bài &amp; Chừa chỗ chữa</button>
       <button class="menu-item" id="u-import"><i data-lucide="file-up"></i> Nhập đề bài (PDF / Word / TXT / Ảnh)</button>
@@ -511,6 +514,7 @@ $('btn-utils').addEventListener('click', (e) => {
     closePopover();
     openFormulaModal({ modalRoot, onInsert: (url, w, h) => engine.insertImage(url, w, h) });
   });
+  pop.querySelector('#u-pdf-bg').addEventListener('click', () => { closePopover(); $('input-pdf-bg').click(); });
   pop.querySelector('#u-pdf-crop').addEventListener('click', () => { closePopover(); pdfCropper.open(); });
   pop.querySelector('#u-split').addEventListener('click', () => { closePopover(); $('input-split-doc').click(); });
   pop.querySelector('#u-import').addEventListener('click', () => { closePopover(); $('input-import-doc').click(); });
@@ -1049,6 +1053,16 @@ $('input-split-doc').addEventListener('change', async (e) => {
     await importDocumentToBoard(f, engine, { splitQuestions: true, onToast: showToast });
   } catch (err) {
     showToast(`Không tách được tệp: ${err?.message || err}`);
+  }
+});
+$('input-pdf-bg').addEventListener('change', async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    await importPdfAsBackground(f, engine, { onToast: showToast });
+  } catch (err) {
+    showToast(`Không mở được PDF: ${err?.message || err}`);
   }
 });
 $('input-open-mathink').addEventListener('change', async (e) => {

@@ -94,11 +94,12 @@ export class BoardEngine {
     this.renderAll();
   }
 
-  createEmptyPage() {
+  createEmptyPage(bgImage = null) {
     return {
       id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      bgImage,
       strokes: [],
-      objects: [], // shapes & images (graphs, BBT, KaTeX, LCD, PDF crops)
+      objects: [], // shapes & images (graphs, BBT, KaTeX, PDF crops)
       undoStack: [],
       redoStack: []
     };
@@ -231,9 +232,24 @@ export class BoardEngine {
 
   // ==================== PAPER RENDERING ====================
 
-  renderPaper(ctx = this.bgCtx, paperType = this.doc.paperType, showMargin = this.doc.showMarginTitle) {
+  renderPaper(ctx = this.bgCtx, paperType = this.doc.paperType, showMargin = this.doc.showMarginTitle, pg = this.page) {
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    // Full-bleed PDF / image background (Inkodo-style direct annotation)
+    if (pg?.bgImage) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+      const entry = this.getCachedImage(pg.bgImage);
+      if (entry.loaded && entry.img.naturalWidth && entry.img.naturalHeight) {
+        const scale = Math.min(PAGE_W / entry.img.naturalWidth, PAGE_H / entry.img.naturalHeight);
+        const dw = entry.img.naturalWidth * scale;
+        const dh = entry.img.naturalHeight * scale;
+        ctx.drawImage(entry.img, (PAGE_W - dw) / 2, (PAGE_H - dh) / 2, dw, dh);
+      }
+      ctx.restore();
+      return;
+    }
 
     const isDarkBoard = paperType === 'blackboard' || paperType === 'greenboard';
     const bgColor =
@@ -444,6 +460,7 @@ export class BoardEngine {
       entry = { img, loaded: false };
       img.onload = () => {
         entry.loaded = true;
+        if (this.page?.bgImage === src) this.renderPaper();
         this.renderInk();
         this.cb.onThumbnailDirty?.();
       };
@@ -1367,7 +1384,7 @@ export class BoardEngine {
     const ctx = out.getContext('2d');
     const prevDpr = this.dpr;
     this.dpr = scale;
-    this.renderPaper(ctx, this.doc.paperType, this.doc.showMarginTitle);
+    this.renderPaper(ctx, this.doc.paperType, this.doc.showMarginTitle, pg);
     // Draw ink on top without clearing paper
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -1416,6 +1433,7 @@ export class BoardEngine {
       thumbnail: this.getPageThumbnail(0),
       pages: this.doc.pages.map((p) => ({
         id: p.id,
+        bgImage: p.bgImage || null,
         strokes: p.strokes,
         objects: p.objects
       }))
@@ -1434,6 +1452,7 @@ export class BoardEngine {
         Array.isArray(data.pages) && data.pages.length
           ? data.pages.map((p) => ({
               id: p.id || `p_${Math.random().toString(36).slice(2, 7)}`,
+              bgImage: p.bgImage || null,
               strokes: p.strokes || [],
               objects: p.objects || [],
               undoStack: [],

@@ -23,7 +23,7 @@
       <button class="tb-btn" id="btn-save" title="Lưu bài giảng, đặt tên &amp; xuất file (Ctrl+S)" aria-label="Lưu bài giảng">
         <i data-lucide="save"></i>
       </button>
-      <button class="tb-btn active-soft" id="btn-toggle-sidebar" title="Ẩn/Hiện thanh trang bên trái" aria-label="Thanh trang">
+      <button class="tb-btn" id="btn-toggle-sidebar" title="Ẩn/Hiện thanh trang bên trái" aria-label="Thanh trang">
         <i data-lucide="panel-left"></i>
       </button>
       <span class="tb-sep"></span>
@@ -127,8 +127,8 @@
 
   <!-- MAIN WORKSPACE -->
   <div class="workspace" id="workspace">
-    <!-- Left Page Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Danh sách trang">
+    <!-- Left Page Sidebar (collapsed by default for maximum writing space) -->
+    <aside class="sidebar collapsed" id="sidebar" aria-label="Danh sách trang">
       <div class="sidebar-list" id="page-list"></div>
       <div class="sidebar-footer">
         <button class="btn-add-page" id="btn-add-page">
@@ -181,6 +181,7 @@
   <!-- HIDDEN FILE INPUTS -->
   <input type="file" id="input-import-doc" accept=".pdf,.docx,.txt,image/*" hidden />
   <input type="file" id="input-split-doc" accept=".pdf,.docx,.txt,image/*" hidden />
+  <input type="file" id="input-pdf-bg" accept="application/pdf,.pdf" hidden />
   <input type="file" id="input-open-mathink" accept=".mathink,.json" hidden />
 
   <script type="module" src="/src/main.js"></script>
