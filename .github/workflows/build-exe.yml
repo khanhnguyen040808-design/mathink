@@ -37,9 +37,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.0-desktop
-          name: MathInk v2.0 Desktop (Windows x64)
+          name: MathInk v2.0 (Windows x64)
           body: |
-            Ứng dụng desktop **MathInk v2.0** (không còn thanh địa chỉ & tab trình duyệt, tối ưu không gian viết).
-            - Chạy trực tiếp file `MathInk-v2.0-Windows-x64.exe` (Portable, không cần cài đặt).
-            - Bản web: https://mathink.pages.dev
+            Bản chạy trên Windows x64.
+            Web: https://mathink.pages.dev
           files: release/*.exe
