@@ -1,0 +1,45 @@
+name: Build MathInk Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build MathInk Windows Portable EXE
+        run: npm run build:exe
+
+      - name: Upload EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MathInk-Windows-x64-EXE
+          path: release/*.exe
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-desktop
+          name: MathInk v2.0 Desktop (Windows x64)
+          body: |
+            Ứng dụng desktop **MathInk v2.0** (không còn thanh địa chỉ & tab trình duyệt, tối ưu không gian viết).
+            - Chạy trực tiếp file `MathInk-v2.0-Windows-x64.exe` (Portable, không cần cài đặt).
+            - Bản web: https://mathink.pages.dev
+          files: release/*.exe

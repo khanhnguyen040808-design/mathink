@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MathInk — Bảng viết tay Toán &amp; Vật Lý miễn phí</title>
+  <meta name="description" content="MathInk — Bảng viết tay dạy và học Toán &amp; Vật Lý miễn phí cho giáo viên và học sinh. Hỗ trợ bút cảm ứng, đồ thị Oxy, bảng biến thiên, hình không gian 3D, 3 dòng máy tính khoa học và cắt đề PDF." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body data-theme="light">
+  <!-- Visually hidden main heading for accessibility & SEO -->
+  <h1 class="sr-only">MathInk — Bảng viết tay Toán &amp; Vật Lý miễn phí cho giáo viên và học sinh</h1>
+
+  <!-- TOP TOOLBAR -->
+  <header class="topbar" id="topbar" role="banner">
+    <div class="tb-group tb-left">
+      <button class="tb-btn" id="btn-menu" title="Menu tệp, Thư viện, PDF/Word &amp; Cài đặt" aria-label="Menu chính">
+        <i data-lucide="menu"></i>
+      </button>
+      <button class="tb-btn" id="btn-save" title="Lưu bài giảng, đặt tên &amp; xuất file (Ctrl+S)" aria-label="Lưu bài giảng">
+        <i data-lucide="save"></i>
+      </button>
+      <button class="tb-btn active-soft" id="btn-toggle-sidebar" title="Ẩn/Hiện thanh trang bên trái" aria-label="Thanh trang">
+        <i data-lucide="panel-left"></i>
+      </button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" id="btn-undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
+        <i data-lucide="undo-2"></i>
+      </button>
+      <button class="tb-btn" id="btn-redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
+        <i data-lucide="redo-2"></i>
+      </button>
+      <button class="tb-btn" id="btn-paste" title="Dán ảnh từ Clipboard (Ctrl+V)" aria-label="Dán ảnh">
+        <i data-lucide="clipboard-paste"></i>
+      </button>
+      <button class="tb-btn" id="btn-new-doc" title="Tạo bài giảng mới (Ctrl+N)" aria-label="Bài giảng mới">
+        <i data-lucide="file-plus-2"></i>
+      </button>
+      <button class="tb-btn" id="btn-paper" title="Cài đặt giấy, bảng xanh/đen, lề đỏ" aria-label="Cài đặt giấy">
+        <i data-lucide="sliders-horizontal"></i>
+      </button>
+    </div>
+
+    <div class="tb-group tb-center">
+      <button class="tb-btn tb-sm" id="btn-prev-page" title="Trang trước (PageUp)" aria-label="Trang trước">
+        <i data-lucide="chevron-left"></i>
+      </button>
+      <button class="doc-pill" id="btn-doc-title" title="Bấm để đổi tên bài giảng, chọn môn học hoặc xuất file">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span id="doc-title-text">Bài giảng mới</span>
+        <span class="page-counter" id="page-counter">(1/1)</span>
+      </button>
+      <button class="tb-btn tb-sm" id="btn-next-page" title="Trang sau (PageDown)" aria-label="Trang sau">
+        <i data-lucide="chevron-right"></i>
+      </button>
+    </div>
+
+    <div class="tb-group tb-right">
+      <!-- 8 Quick Pen Slots -->
+      <div class="pen-slots" id="pen-slots" role="group" aria-label="8 ô bút nhanh"></div>
+
+      <span class="tb-sep"></span>
+
+      <!-- STEM Tools -->
+      <button class="tb-btn" id="btn-ruler" title="Thước thẳng (bám nét), Thước đo độ &amp; Compa (R)" aria-label="Bộ thước hình học">
+        <i data-lucide="ruler"></i>
+      </button>
+      <button class="tb-btn" id="btn-shapes" title="Hình mẫu Toán 2D/3D &amp; Vật Lý (S)" aria-label="Hình mẫu Toán và Vật Lý">
+        <i data-lucide="shapes"></i>
+      </button>
+      <button class="tb-btn" id="btn-graph" title="Đồ thị hàm số Oxy &amp; Bảng biến thiên (G)" aria-label="Đồ thị và Bảng biến thiên">
+        <i data-lucide="line-chart"></i>
+      </button>
+      <button class="tb-btn" id="btn-calc" title="Tải máy tính Casio fx-580VN X về máy (.zip) (C)" aria-label="Tải Casio fx-580VN X">
+        <i data-lucide="calculator"></i>
+      </button>
+      <button class="tb-btn" id="btn-utils" title="Tiện ích giảng dạy (KaTeX, PDF, Rèm, Đồng hồ, Web, Ghi hình)" aria-label="Tiện ích giảng dạy">
+        <i data-lucide="layout-grid"></i>
+      </button>
+
+      <span class="tb-sep"></span>
+
+      <!-- Interaction Modes -->
+      <button class="tb-btn tool-mode active" data-tool="pen" id="btn-tool-pen" title="Chế độ viết bút (B)" aria-label="Viết bút">
+        <i data-lucide="pen-tool"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="hand" id="btn-tool-hand" title="Bàn tay kéo / lướt trang (H)" aria-label="Bàn tay">
+        <i data-lucide="hand"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="select" id="btn-tool-select" title="Chọn vùng (Chữ nhật / Lasso) &amp; Giãn khoảng trống (L)" aria-label="Chọn vùng">
+        <i data-lucide="box-select"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="eraser" id="btn-tool-eraser" title="Tẩy nét vẽ — bấm lần 2 để chọn kiểu &amp; cỡ tẩy (E)" aria-label="Tẩy">
+        <i data-lucide="eraser"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="laser" id="btn-tool-laser" title="Chấm đỏ chỉ bài (Laser Pointer)" aria-label="Con trỏ laser">
+        <i data-lucide="disc-2"></i>
+      </button>
+
+      <span class="tb-sep"></span>
+
+      <!-- Theme & Free Account -->
+      <button class="tb-btn" id="btn-theme" title="Chuyển giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng Tối">
+        <i data-lucide="moon"></i>
+      </button>
+      <button class="account-chip" id="btn-account" title="Đăng nhập / Đăng ký miễn phí để quản lý bài giảng theo tài khoản">
+        <i data-lucide="user-circle-2"></i>
+        <span id="account-label">Đăng nhập</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTEXTUAL SELECTION BAR -->
+  <div class="selection-bar hidden" id="selection-bar" role="toolbar" aria-label="Thao tác vùng chọn">
+    <button class="sel-btn sel-ghost" id="sel-clear">Bỏ chọn (Esc)</button>
+    <span class="sel-count" id="sel-count">1 mục đã chọn</span>
+    <span class="sel-sep"></span>
+    <button class="sel-btn" id="sel-cut" title="Cắt (Ctrl+X)"><i data-lucide="scissors"></i> Cắt</button>
+    <button class="sel-btn" id="sel-copy" title="Sao chép (Ctrl+C)"><i data-lucide="copy"></i> Chép</button>
+    <button class="sel-btn" id="sel-paste" title="Dán (Ctrl+V)"><i data-lucide="clipboard"></i> Dán</button>
+    <button class="sel-btn" id="sel-clone" title="Nhân bản"><i data-lucide="copy-plus"></i> Nhân bản</button>
+    <button class="sel-btn sel-danger" id="sel-delete" title="Xóa (Delete)"><i data-lucide="trash-2"></i> Xóa</button>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace" id="workspace">
+    <!-- Left Page Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Danh sách trang">
+      <div class="sidebar-list" id="page-list"></div>
+      <div class="sidebar-footer">
+        <button class="btn-add-page" id="btn-add-page">
+          <i data-lucide="plus"></i>
+          <span>Trang mới</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Board Viewport -->
+    <main class="viewport" id="viewport">
+      <div class="stage-scroller" id="stage-scroller">
+        <div class="page-frame" id="page-frame">
+          <canvas id="bg-canvas"></canvas>
+          <canvas id="ink-canvas"></canvas>
+          <canvas id="overlay-canvas"></canvas>
+          <div id="geometry-layer" class="geometry-layer"></div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Zoom & Status Pill -->
+      <div class="status-pill" id="status-pill">
+        <button class="sp-btn" id="btn-zoom-out" title="Thu nhỏ (-)">−</button>
+        <button class="sp-zoom" id="btn-zoom-reset" title="Đưa góc nhìn về 100%">100%</button>
+        <button class="sp-btn" id="btn-zoom-in" title="Phóng to (+)">+</button>
+        <span class="sp-sep"></span>
+        <button class="sp-btn" id="btn-pen-only-quick" title="Bật/Tắt chế độ chỉ nhận bút cảm ứng (chống tì tay)">
+          <i data-lucide="pen-line"></i>
+        </button>
+        <button class="sp-btn" id="btn-fullscreen" title="Toàn màn hình / Trình chiếu (F11)">
+          <i data-lucide="maximize-2"></i>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- POPOVERS CONTAINER -->
+  <div id="popover-backdrop" class="popover-backdrop hidden"></div>
+  <div id="popover-layer" class="popover-layer"></div>
+
+  <!-- FLOATING WIDGETS LAYER (Calculator, PDF Cropper, Timer, Web Frame, Curtain, Rec Pill) -->
+  <div id="floating-layer" class="floating-layer"></div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <!-- HIDDEN FILE INPUTS -->
+  <input type="file" id="input-import-doc" accept=".pdf,.docx,.txt,image/*" hidden />
+  <input type="file" id="input-split-doc" accept=".pdf,.docx,.txt,image/*" hidden />
+  <input type="file" id="input-open-mathink" accept=".mathink,.json" hidden />
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
