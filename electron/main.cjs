@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
+const REMOTE_URL = 'https://mathink.pages.dev/';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -62,10 +63,34 @@ app.whenReady().then(async () => {
   });
 
   win.maximize();
-  win.loadURL(`http://127.0.0.1:${started.port}/`);
+
+  // Live-first: load production web for instant updates; auto-fallback to bundled offline copy if offline/slow
+  const localUrl = `http://127.0.0.1:${started.port}/`;
+  let settled = false;
+  const fallbackToOffline = () => {
+    if (settled) return;
+    settled = true;
+    win.loadURL(localUrl);
+  };
+  const timer = setTimeout(fallbackToOffline, 4500);
+  win.webContents.once('did-finish-load', () => {
+    settled = true;
+    clearTimeout(timer);
+  });
+  win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) {
+      clearTimeout(timer);
+      fallbackToOffline();
+    }
+  });
+  win.loadURL(REMOTE_URL);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url) && !url.startsWith(`http://127.0.0.1:${started.port}`)) {
+    if (
+      /^https?:\/\//i.test(url) &&
+      !url.startsWith(localUrl) &&
+      !url.startsWith(REMOTE_URL)
+    ) {
       shell.openExternal(url);
       return { action: 'deny' };
     }

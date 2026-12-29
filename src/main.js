@@ -1111,6 +1111,85 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// ==================== UPDATE NOTIFIER ====================
+
+const APP_VERSION = '2.1.0';
+const SEEN_VERSION_KEY = 'mathink_seen_version';
+let lastUpdateCheck = 0;
+let updateModalShownFor = null;
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function showUpdateModal(info, needsReload) {
+  if (!modalRoot.classList.contains('hidden')) return;
+  updateModalShownFor = info.version;
+  const items = Array.isArray(info.changes) ? info.changes : [];
+  modalRoot.classList.remove('hidden');
+  modalRoot.innerHTML = `
+    <div class="modal-card" id="update-modal-card">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <h2 style="margin:0;">${escHtml(info.title || `Cập nhật MathInk v${info.version}`)}</h2>
+          <span style="font-family:var(--font-mono);font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--accent-soft);color:var(--accent);">v${escHtml(info.version)}</span>
+        </div>
+        <button class="mini-btn" id="upd-close">✕</button>
+      </div>
+      <div class="modal-body">
+        ${info.date ? `<div style="font-size:12px;color:var(--text-faint);margin-bottom:10px;">Phát hành ngày ${escHtml(info.date)}${needsReload ? ' · Có bản mới sẵn sàng cài đặt' : ' · Đã tự động cập nhật'}</div>` : ''}
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Những điểm mới &amp; đã chỉnh sửa:</div>
+        <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.45;color:var(--text-main);">
+          ${items.map((c) => `<li>${escHtml(c)}</li>`).join('')}
+        </ul>
+      </div>
+      <div class="modal-footer">
+        ${
+          needsReload
+            ? `<button class="btn" id="upd-later">Để sau</button>
+               <button class="btn btn-primary" id="upd-now">Cập nhật ngay</button>`
+            : `<button class="btn btn-primary" id="upd-ok">Đã hiểu</button>`
+        }
+      </div>
+    </div>
+  `;
+
+  const dismiss = (markSeen = true) => {
+    if (markSeen) localStorage.setItem(SEEN_VERSION_KEY, info.version);
+    closeModal();
+  };
+  modalRoot.querySelector('#upd-close')?.addEventListener('click', () => dismiss(!needsReload));
+  modalRoot.querySelector('#upd-later')?.addEventListener('click', () => dismiss(false));
+  modalRoot.querySelector('#upd-ok')?.addEventListener('click', () => dismiss(true));
+  modalRoot.querySelector('#upd-now')?.addEventListener('click', async () => {
+    await saveDraft(engine.serializeDocument());
+    localStorage.setItem(SEEN_VERSION_KEY, info.version);
+    window.location.reload();
+  });
+}
+
+async function checkForUpdates(force = false) {
+  const now = Date.now();
+  if (!force && now - lastUpdateCheck < 300_000) return;
+  lastUpdateCheck = now;
+  try {
+    const res = await fetch(`/version.json?t=${now}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const info = await res.json();
+    if (!info?.version || updateModalShownFor === info.version) return;
+    const needsReload = info.version !== APP_VERSION;
+    const seen = localStorage.getItem(SEEN_VERSION_KEY);
+    if (needsReload || seen !== info.version) {
+      showUpdateModal(info, needsReload);
+    }
+  } catch { /* offline — ignore silently */ }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdates(false);
+});
+setInterval(() => checkForUpdates(false), 900_000);
+
 // ==================== BOOTSTRAP ====================
 
 async function init() {
@@ -1127,6 +1206,7 @@ async function init() {
   }
   engine.fitWidth();
   refreshIcons();
+  setTimeout(() => checkForUpdates(true), 1200);
 }
 
 init();

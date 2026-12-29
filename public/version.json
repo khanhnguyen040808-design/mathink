@@ -1,0 +1,12 @@
+{
+  "version": "2.1.0",
+  "date": "30/12/2026",
+  "title": "Bản cập nhật MathInk v2.1.0",
+  "changes": [
+    "Chuẩn hóa ký hiệu thuần toán KaTeX trong Đồ thị Oxy và Bảng biến thiên",
+    "Tinh gọn giao diện nút bấm, tự thu gọn thanh trang mở rộng tối đa không gian viết",
+    "Thêm chế độ Mở PDF viết trực tiếp nguyên trang (gạch chân, khoanh đáp án thẳng lên đề)",
+    "Sửa lỗi nút Mở PDF trong công cụ Cắt từng câu từ PDF",
+    "Thêm cửa sổ tự động thông báo cập nhật và danh sách thay đổi ngay trên App"
+  ]
+}
