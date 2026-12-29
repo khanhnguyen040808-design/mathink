@@ -26,7 +26,7 @@ const FORMULA_COLORS = ['#0f172a', '#dc2626', '#1d4ed8', '#15803d', '#7c3aed', '
 function makeFloatDraggable(winEl, handleEl, resizeGrip = null) {
   let drag = null;
   handleEl.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button, input, select')) return;
+    if (e.target.closest('button, input, select, label')) return;
     handleEl.setPointerCapture(e.pointerId);
     const r = winEl.getBoundingClientRect();
     drag = { sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top };
@@ -284,6 +284,7 @@ export class PdfCropperWidget {
     this.onToast = onToast;
     this.el = null;
     this.pdfDoc = null;
+    this.renderTask = null;
     this.pageNum = 1;
     this.scale = 1.3;
   }
@@ -297,10 +298,8 @@ export class PdfCropperWidget {
       <div class="float-header" id="pdfc-drag">
         <span class="float-title">✂️ Cắt từng câu từ PDF</span>
         <div class="float-actions">
-          <label class="mini-btn primary" style="cursor:pointer;">
-            Mở PDF
-            <input type="file" id="pdfc-file" accept=".pdf" hidden />
-          </label>
+          <button type="button" class="mini-btn primary" id="pdfc-open-btn">Mở PDF</button>
+          <input type="file" id="pdfc-file" accept="application/pdf,.pdf" hidden />
           <button class="mini-btn" id="pdfc-prev">◀</button>
           <span id="pdfc-page" style="font-size:11.5px;font-family:var(--font-mono);min-width:44px;text-align:center;">0/0</span>
           <button class="mini-btn" id="pdfc-next">▶</button>
@@ -327,19 +326,26 @@ export class PdfCropperWidget {
     const cv = win.querySelector('#pdfc-canvas');
     const box = win.querySelector('#pdfc-box');
     const stage = win.querySelector('#pdfc-stage');
+    const fileInput = win.querySelector('#pdfc-file');
 
     win.querySelector('#pdfc-close').addEventListener('click', () => this.close());
-    win.querySelector('#pdfc-file').addEventListener('change', async (e) => {
+    win.querySelector('#pdfc-open-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
       try {
-        const buf = await file.arrayBuffer();
+        this.onToast?.('Đang mở PDF...');
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (this.renderTask) { this.renderTask.cancel(); this.renderTask = null; }
         this.pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
         this.pageNum = 1;
         await this.renderPdfPage();
         this.onToast?.(`Đã mở PDF (${this.pdfDoc.numPages} trang)`);
       } catch (err) {
-        this.onToast?.(`Không đọc được PDF: ${err.message}`);
+        if (err?.name !== 'RenderingCancelledException') {
+          this.onToast?.(`Không đọc được PDF: ${err?.message || err}`);
+        }
       }
     });
 
@@ -386,7 +392,7 @@ export class PdfCropperWidget {
       box.style.display = 'none';
       const { x, y, w, h } = crop;
       crop = null;
-      if (w < 16 || h < 16) return;
+      if (w < 16 || h < 16 || !cv.clientWidth || !cv.clientHeight) return;
       const ratioX = cv.width / cv.clientWidth;
       const ratioY = cv.height / cv.clientHeight;
       const out = document.createElement('canvas');
@@ -400,18 +406,33 @@ export class PdfCropperWidget {
 
   async renderPdfPage() {
     if (!this.pdfDoc || !this.el) return;
-    const page = await this.pdfDoc.getPage(this.pageNum);
-    const vp = page.getViewport({ scale: this.scale * 1.4 });
-    const cv = this.el.querySelector('#pdfc-canvas');
-    cv.width = vp.width;
-    cv.height = vp.height;
-    cv.style.width = `${Math.round(vp.width / 1.4)}px`;
-    cv.style.height = `${Math.round(vp.height / 1.4)}px`;
-    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-    this.el.querySelector('#pdfc-page').textContent = `${this.pageNum}/${this.pdfDoc.numPages}`;
+    if (this.renderTask) {
+      this.renderTask.cancel();
+      this.renderTask = null;
+    }
+    try {
+      const page = await this.pdfDoc.getPage(this.pageNum);
+      const vp = page.getViewport({ scale: this.scale * 1.4 });
+      const cv = this.el?.querySelector('#pdfc-canvas');
+      if (!cv) return;
+      cv.width = vp.width;
+      cv.height = vp.height;
+      cv.style.width = `${Math.round(vp.width / 1.4)}px`;
+      cv.style.height = `${Math.round(vp.height / 1.4)}px`;
+      this.renderTask = page.render({ canvasContext: cv.getContext('2d'), viewport: vp });
+      await this.renderTask.promise;
+      this.renderTask = null;
+      const pgLabel = this.el?.querySelector('#pdfc-page');
+      if (pgLabel) pgLabel.textContent = `${this.pageNum}/${this.pdfDoc.numPages}`;
+    } catch (err) {
+      if (err?.name !== 'RenderingCancelledException') {
+        this.onToast?.(`Lỗi hiển thị trang PDF: ${err?.message || err}`);
+      }
+    }
   }
 
   close() {
+    if (this.renderTask) { this.renderTask.cancel(); this.renderTask = null; }
     if (this.el) { this.el.remove(); this.el = null; }
   }
 }
@@ -517,7 +538,7 @@ export async function importDocumentToBoard(file, engine, { splitQuestions = fal
   }
 
   if (ext === 'pdf') {
-    const buf = await file.arrayBuffer();
+    const buf = new Uint8Array(await file.arrayBuffer());
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     const total = Math.min(pdf.numPages, 15);
     const startIdx = engine.pageIndex;

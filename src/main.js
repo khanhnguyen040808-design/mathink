@@ -1034,12 +1034,22 @@ window.addEventListener('paste', async (e) => {
 $('input-import-doc').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
-  if (f) await importDocumentToBoard(f, engine, { splitQuestions: false, onToast: showToast });
+  if (!f) return;
+  try {
+    await importDocumentToBoard(f, engine, { splitQuestions: false, onToast: showToast });
+  } catch (err) {
+    showToast(`Không nhập được tệp: ${err?.message || err}`);
+  }
 });
 $('input-split-doc').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
   e.target.value = '';
-  if (f) await importDocumentToBoard(f, engine, { splitQuestions: true, onToast: showToast });
+  if (!f) return;
+  try {
+    await importDocumentToBoard(f, engine, { splitQuestions: true, onToast: showToast });
+  } catch (err) {
+    showToast(`Không tách được tệp: ${err?.message || err}`);
+  }
 });
 $('input-open-mathink').addEventListener('change', async (e) => {
   const f = e.target.files?.[0];
