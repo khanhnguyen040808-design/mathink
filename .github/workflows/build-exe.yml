@@ -36,7 +36,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-desktop
+          tag_name: v2.0
           name: MathInk v2.0 (Windows x64)
           body: |
             Bản chạy trên Windows x64.
