@@ -1,5 +1,6 @@
-// MathInk Desktop Shell (Electron) — Zero browser tabs / address bar for maximum writing space
-const { app, BrowserWindow, Menu, shell } = require('electron');
+// MathInk Desktop Shell (Electron) — Live-first web + full native auto-updater (electron-updater)
+const { app, BrowserWindow, Menu, shell, ipcMain } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,7 +22,7 @@ const MIME = {
   '.json': 'application/json'
 };
 
-// Fixed local port keeps IndexedDB / localStorage persistent across app restarts
+// Fixed local port keeps IndexedDB / localStorage persistent when falling back offline
 function startLocalServer(port = 41789) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -42,6 +43,63 @@ function startLocalServer(port = 41789) {
 }
 
 let mainServer = null;
+let mainWindow = null;
+
+function isInstalledApp() {
+  return app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR;
+}
+
+function sendUpdateStatus(payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app-update-status', payload);
+  }
+}
+
+function setupAutoUpdater() {
+  if (!isInstalledApp()) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('update-available', (info) => {
+    sendUpdateStatus({ status: 'downloading', version: info?.version || '' });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    sendUpdateStatus({ status: 'downloaded', version: info?.version || '' });
+  });
+  autoUpdater.on('update-not-available', () => {
+    sendUpdateStatus({ status: 'up-to-date', version: app.getVersion() });
+  });
+  autoUpdater.on('error', () => {
+    sendUpdateStatus({ status: 'error' });
+  });
+
+  setTimeout(() => {
+    autoUpdater.checkForUpdates().catch(() => {});
+  }, 6000);
+}
+
+ipcMain.handle('reload-fresh', async () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  await mainWindow.webContents.session.clearCache();
+  await mainWindow.loadURL(`${REMOTE_URL}?v=${Date.now()}`);
+  return true;
+});
+
+ipcMain.handle('check-app-update', async () => {
+  if (!isInstalledApp()) return { supported: false, version: app.getVersion() };
+  try {
+    const res = await autoUpdater.checkForUpdates();
+    return { supported: true, version: app.getVersion(), latest: res?.updateInfo?.version || app.getVersion() };
+  } catch {
+    return { supported: true, error: true, version: app.getVersion() };
+  }
+});
+
+ipcMain.handle('install-app-update', () => {
+  if (isInstalledApp()) {
+    autoUpdater.quitAndInstall(false, true);
+  }
+});
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
@@ -57,11 +115,12 @@ app.whenReady().then(async () => {
     autoHideMenuBar: true,
     backgroundColor: '#e8ecf1',
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false
     }
   });
-
+  mainWindow = win;
   win.maximize();
 
   // Live-first: load production web for instant updates; auto-fallback to bundled offline copy if offline/slow
@@ -98,6 +157,8 @@ app.whenReady().then(async () => {
     }
     return { action: 'allow' };
   });
+
+  setupAutoUpdater();
 });
 
 app.on('window-all-closed', () => {

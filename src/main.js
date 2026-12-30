@@ -185,40 +185,31 @@ function openPopover(key, anchorEl, html, extraClass = '') {
   return pop;
 }
 
-// ==================== 8 PEN SLOTS ====================
+// ==================== PEN & HIGHLIGHTER TOOLS ====================
+
+const PEN_SLOT_IDX = 0;
+const HIGHLIGHTER_SLOT_IDX = 3;
+const HIGHLIGHTER_SWATCHES = ['#eab308', '#4ade80', '#38bdf8', '#fb7185', '#fb923c', '#c084fc'];
 
 function renderPenSlots() {
-  const wrap = $('pen-slots');
-  wrap.innerHTML = '';
-  engine.penSlots.forEach((slot, idx) => {
-    const btn = document.createElement('button');
-    const isActive = engine.tool === 'pen' && engine.activeSlot === idx;
-    const lineStyle = slot.lineStyle || 'solid';
-    btn.className = `pen-slot ${isActive ? 'active' : ''} ${slot.type === 'highlighter' ? 'highlighter' : ''}`;
-    btn.dataset.lineStyle = lineStyle;
-    btn.title = `Bút ${idx + 1} (bấm lần 2 để đổi loại, kiểu nét, màu, cỡ nét)`;
-    const dotSize = Math.max(8, Math.min(18, Math.round(slot.size * 1.4 + 6)));
-    btn.innerHTML = `<span class="pen-dot" style="width:${dotSize}px;height:${dotSize}px;background:${slot.color};"></span>`;
-    btn.addEventListener('click', () => {
-      const already = engine.tool === 'pen' && engine.activeSlot === idx;
-      engine.activeSlot = idx;
-      engine.setTool('pen');
-      syncToolButtons('pen');
-      if (already) openPenPopover(wrap.children[idx], idx);
-      else closePopover();
-    });
-    wrap.appendChild(btn);
-  });
+  const penBar = $('pen-color-bar');
+  const hlBar = $('hl-color-bar');
+  if (penBar && engine.penSlots[PEN_SLOT_IDX]) {
+    penBar.style.background = engine.penSlots[PEN_SLOT_IDX].color;
+  }
+  if (hlBar && engine.penSlots[HIGHLIGHTER_SLOT_IDX]) {
+    hlBar.style.background = engine.penSlots[HIGHLIGHTER_SLOT_IDX].color;
+  }
 }
 
-function openPenPopover(anchorEl, idx) {
-  const slot = engine.penSlots[idx];
+function openPenPopover(anchorEl) {
+  const slot = engine.penSlots[PEN_SLOT_IDX];
+  if (slot.type === 'highlighter') slot.type = 'fountain';
   const penTypes = [
     ['fountain', 'Bút mực thanh đậm'],
-    ['calligraphy', 'Thư pháp vát 45°'],
-    ['pencil', 'Bút chì'],
     ['ballpoint', 'Bút bi nét đều'],
-    ['highlighter', 'Bút dạ quang']
+    ['calligraphy', 'Thư pháp vát 45°'],
+    ['pencil', 'Bút chì']
   ];
   const lineStyles = [
     ['solid', 'Nét liền'],
@@ -227,10 +218,10 @@ function openPenPopover(anchorEl, idx) {
   ];
   const curStyle = slot.lineStyle || 'solid';
   const pop = openPopover(
-    `pen_${idx}`,
+    'pen_opts',
     anchorEl,
     `
-      <div class="pop-title">Loại bút (Ô ${idx + 1})</div>
+      <div class="pop-title">Loại bút</div>
       <div class="pen-type-grid">
         ${penTypes.map(([id, label]) => `<button class="pen-type-btn ${slot.type === id ? 'active' : ''}" data-pt="${id}">${label}</button>`).join('')}
       </div>
@@ -243,7 +234,7 @@ function openPenPopover(anchorEl, idx) {
           </button>
         `).join('')}
       </div>
-      <div class="pop-title">Màu nét (18 màu &amp; tự chọn)</div>
+      <div class="pop-title">Màu mực (18 màu &amp; tự chọn)</div>
       <div class="swatch-grid">
         ${PEN_SWATCHES.map((c) => `<button class="swatch-btn ${slot.color.toLowerCase() === c ? 'active' : ''}" data-col="${c}" style="background:${c};"></button>`).join('')}
       </div>
@@ -251,9 +242,9 @@ function openPenPopover(anchorEl, idx) {
         <span style="font-size:12px;color:var(--text-muted);">Màu tự do:</span>
         <input type="color" id="pen-custom-color" value="${slot.color}" style="width:42px;height:26px;border:none;background:none;cursor:pointer;" />
       </div>
-      <div class="pop-title">Cỡ nét</div>
+      <div class="pop-title">Kích cỡ nét</div>
       <div class="range-row">
-        <input type="range" id="pen-size-range" min="1" max="28" step="0.5" value="${slot.size}" />
+        <input type="range" id="pen-size-range" min="1" max="16" step="0.5" value="${Math.min(16, slot.size)}" />
         <span class="range-val" id="pen-size-val">${slot.size}px</span>
       </div>
     `
@@ -263,12 +254,9 @@ function openPenPopover(anchorEl, idx) {
   pop.querySelectorAll('[data-pt]').forEach((b) => {
     b.addEventListener('click', () => {
       slot.type = b.dataset.pt;
-      if (slot.type === 'highlighter' && slot.size < 12) slot.size = 18;
-      if (slot.type !== 'highlighter' && slot.size > 12) slot.size = 3.5;
       persistPenSlots();
       renderPenSlots();
-      activePopoverKey = null;
-      openPenPopover($('pen-slots').children[idx], idx);
+      pop.querySelectorAll('[data-pt]').forEach((el) => el.classList.toggle('active', el === b));
     });
   });
   pop.querySelectorAll('[data-ls]').forEach((b) => {
@@ -284,7 +272,8 @@ function openPenPopover(anchorEl, idx) {
       slot.color = b.dataset.col;
       persistPenSlots();
       renderPenSlots();
-      closePopover();
+      pop.querySelectorAll('[data-col]').forEach((el) => el.classList.toggle('active', el === b));
+      pop.querySelector('#pen-custom-color').value = slot.color;
     });
   });
   pop.querySelector('#pen-custom-color').addEventListener('input', (e) => {
@@ -300,14 +289,67 @@ function openPenPopover(anchorEl, idx) {
   });
 }
 
+function openHighlighterPopover(anchorEl) {
+  const slot = engine.penSlots[HIGHLIGHTER_SLOT_IDX];
+  slot.type = 'highlighter';
+  const pop = openPopover(
+    'hl_opts',
+    anchorEl,
+    `
+      <div class="pop-title">Màu bút dạ quang (Highlight)</div>
+      <div class="swatch-grid">
+        ${HIGHLIGHTER_SWATCHES.map((c) => `<button class="swatch-btn ${slot.color.toLowerCase() === c ? 'active' : ''}" data-col="${c}" style="background:${c};"></button>`).join('')}
+      </div>
+      <div class="range-row" style="margin-bottom:8px;">
+        <span style="font-size:12px;color:var(--text-muted);">Màu tự do:</span>
+        <input type="color" id="hl-custom-color" value="${slot.color}" style="width:42px;height:26px;border:none;background:none;cursor:pointer;" />
+      </div>
+      <div class="pop-title">Độ dày nét dạ quang</div>
+      <div class="range-row">
+        <input type="range" id="hl-size-range" min="8" max="36" step="1" value="${Math.max(8, slot.size)}" />
+        <span class="range-val" id="hl-size-val">${slot.size}px</span>
+      </div>
+    `
+  );
+  if (!pop) return;
+
+  pop.querySelectorAll('[data-col]').forEach((b) => {
+    b.addEventListener('click', () => {
+      slot.color = b.dataset.col;
+      persistPenSlots();
+      renderPenSlots();
+      pop.querySelectorAll('[data-col]').forEach((el) => el.classList.toggle('active', el === b));
+      pop.querySelector('#hl-custom-color').value = slot.color;
+    });
+  });
+  pop.querySelector('#hl-custom-color').addEventListener('input', (e) => {
+    slot.color = e.target.value;
+    persistPenSlots();
+    renderPenSlots();
+  });
+  pop.querySelector('#hl-size-range').addEventListener('input', (e) => {
+    slot.size = Number(e.target.value);
+    pop.querySelector('#hl-size-val').textContent = `${slot.size}px`;
+    persistPenSlots();
+    renderPenSlots();
+  });
+}
+
 // ==================== HEADER & SIDEBAR ====================
 
 function syncToolButtons(tool) {
   document.querySelectorAll('.tool-mode').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tool === tool);
+    if (btn.dataset.tool === 'pen') {
+      btn.classList.toggle('active', tool === 'pen' && engine.activeSlot !== HIGHLIGHTER_SLOT_IDX);
+    } else if (btn.dataset.tool === 'highlighter') {
+      btn.classList.toggle('active', tool === 'pen' && engine.activeSlot === HIGHLIGHTER_SLOT_IDX);
+    } else {
+      btn.classList.toggle('active', btn.dataset.tool === tool);
+    }
   });
   $('btn-shapes').classList.toggle('active', tool === 'shape');
   renderPenSlots();
+  renderShapesDock();
 }
 
 function updateHeaderAndSidebar(withThumbs = true) {
@@ -370,6 +412,7 @@ $('btn-menu').addEventListener('click', (e) => {
       <div class="menu-divider"></div>
       <button class="menu-item" id="m-theme"><i data-lucide="${isDarkTheme ? 'sun' : 'moon'}"></i> Giao diện: ${isDarkTheme ? 'Đang tối (Chuyển sáng)' : 'Đang sáng (Chuyển tối)'}</button>
       <button class="menu-item" id="m-settings"><i data-lucide="settings"></i> Cài đặt bút &amp; Bảng vẽ</button>
+      <button class="menu-item" id="m-check-update"><i data-lucide="refresh-cw"></i> Kiểm tra cập nhật <span class="kbd">v${APP_VERSION}</span></button>
       <button class="menu-item danger" id="m-clear-page"><i data-lucide="trash-2"></i> Xóa sạch trang hiện tại</button>
     `
   );
@@ -385,6 +428,7 @@ $('btn-menu').addEventListener('click', (e) => {
   pop.querySelector('#m-import-doc').addEventListener('click', () => { closePopover(); $('input-import-doc').click(); });
   pop.querySelector('#m-theme').addEventListener('click', () => { closePopover(); toggleTheme(); });
   pop.querySelector('#m-settings').addEventListener('click', () => { closePopover(); openSettingsModal(); });
+  pop.querySelector('#m-check-update').addEventListener('click', () => { closePopover(); checkForUpdates(true, true); });
   pop.querySelector('#m-clear-page').addEventListener('click', () => {
     closePopover();
     engine.clearCurrentPage();
@@ -457,61 +501,69 @@ $('btn-ruler').addEventListener('click', (e) => {
   pop.querySelector('#geo-comp').addEventListener('click', () => { geoToolkit.toggleCompass(); closePopover(); });
 });
 
-let currentShapeTab = 'math';
-function openShapesPopover(anchorEl) {
-  const renderGrid = (items) =>
-    items.map((it) => `
-      <button class="shape-btn ${engine.tool === 'shape' && engine.activeShapeId === it.id ? 'active' : ''}" data-shape="${it.id}">
-        ${getShapeIconSvg(it.id)}
-        <span>${it.label}</span>
-      </button>
-    `).join('');
+let currentShapeTab = 'math3d';
+const DOCK_SHAPE_TABS = [
+  { id: 'math3d', label: '3D' },
+  { id: 'math2d', label: '2D' },
+  { id: 'physics', label: 'Lý' },
+  { id: 'vectors', label: 'Lực' }
+];
 
-  let bodyHtml = '';
-  if (currentShapeTab === 'math') {
-    bodyHtml = `
-      <div class="pop-title">Toán 2D (7 hình)</div>
-      <div class="shapes-grid">${renderGrid(SHAPE_CATALOG.math2d)}</div>
-      <div class="pop-title">Toán 3D (18 hình không gian)</div>
-      <div class="shapes-grid">${renderGrid(SHAPE_CATALOG.math3d)}</div>
-    `;
-  } else if (currentShapeTab === 'physics') {
-    bodyHtml = `<div class="pop-title">Sơ đồ Vật Lý (10 hình)</div><div class="shapes-grid">${renderGrid(SHAPE_CATALOG.physics)}</div>`;
-  } else {
-    bodyHtml = `<div class="pop-title">Vectơ lực &amp; Trường (8 mẫu)</div><div class="shapes-grid">${renderGrid(SHAPE_CATALOG.vectors)}</div>`;
-  }
-
-  const pop = openPopover(
-    'shapes',
-    anchorEl,
-    `
-      <div class="tab-strip">
-        ${SHAPE_TABS.map((t) => `<button class="tab-btn ${currentShapeTab === t.id ? 'active' : ''}" data-stab="${t.id}">${t.label}</button>`).join('')}
+function renderShapesDock() {
+  const dock = $('shapes-dock');
+  if (!dock || dock.classList.contains('hidden')) return;
+  const items = SHAPE_CATALOG[currentShapeTab] || [];
+  dock.innerHTML = `
+    <div class="shapes-dock-head">
+      <span>Hình mẫu 2D / 3D</span>
+      <button class="mini-btn" id="shapes-dock-close" title="Đóng bảng hình mẫu (S)">✕</button>
+    </div>
+    <div class="shapes-dock-tabs">
+      ${DOCK_SHAPE_TABS.map((t) => `<button class="shapes-dock-tab ${currentShapeTab === t.id ? 'active' : ''}" data-dtab="${t.id}">${t.label}</button>`).join('')}
+    </div>
+    <div class="shapes-dock-body">
+      <div class="shapes-dock-grid">
+        ${items.map((it) => `
+          <button class="shape-btn ${engine.tool === 'shape' && engine.activeShapeId === it.id ? 'active' : ''}" data-shape="${it.id}">
+            ${getShapeIconSvg(it.id)}
+            <span>${it.label}</span>
+          </button>
+        `).join('')}
       </div>
-      ${bodyHtml}
-    `,
-    'shapes-popover'
-  );
-  if (!pop) return;
-
-  pop.querySelectorAll('[data-stab]').forEach((b) => {
+    </div>
+    <div class="shapes-dock-tip">Chọn hình rồi kéo thả lên bảng</div>
+  `;
+  dock.querySelector('#shapes-dock-close').addEventListener('click', () => toggleShapesDock(false));
+  dock.querySelectorAll('[data-dtab]').forEach((b) => {
     b.addEventListener('click', () => {
-      currentShapeTab = b.dataset.stab;
-      activePopoverKey = null;
-      openShapesPopover(anchorEl);
+      currentShapeTab = b.dataset.dtab;
+      renderShapesDock();
     });
   });
-  pop.querySelectorAll('[data-shape]').forEach((b) => {
+  dock.querySelectorAll('[data-shape]').forEach((b) => {
     b.addEventListener('click', () => {
       engine.activeShapeId = b.dataset.shape;
       engine.setTool('shape');
       syncToolButtons('shape');
-      closePopover();
+      renderShapesDock();
       showToast('Kéo thả trên bảng để vẽ hình mẫu');
     });
   });
 }
-$('btn-shapes').addEventListener('click', (e) => openShapesPopover(e.currentTarget));
+
+function toggleShapesDock(forceState) {
+  const dock = $('shapes-dock');
+  const shouldOpen = typeof forceState === 'boolean' ? forceState : dock.classList.contains('hidden');
+  dock.classList.toggle('hidden', !shouldOpen);
+  $('btn-shapes').classList.toggle('active-soft', shouldOpen);
+  if (shouldOpen) {
+    closePopover();
+    renderShapesDock();
+  }
+  setTimeout(() => engine.fitWidth(), 30);
+}
+
+$('btn-shapes').addEventListener('click', () => toggleShapesDock());
 
 $('btn-graph').addEventListener('click', (e) => {
   const pop = openPopover(
@@ -599,10 +651,23 @@ $('btn-utils').addEventListener('click', (e) => {
 
 // ==================== INTERACTION MODE BUTTONS ====================
 
-$('btn-tool-pen').addEventListener('click', () => {
-  closePopover();
+$('btn-tool-pen').addEventListener('click', (e) => {
+  const already = engine.tool === 'pen' && engine.activeSlot === PEN_SLOT_IDX;
+  engine.activeSlot = PEN_SLOT_IDX;
   engine.setTool('pen');
   syncToolButtons('pen');
+  if (!already) { closePopover(); return; }
+  openPenPopover(e.currentTarget);
+});
+
+$('btn-tool-highlighter').addEventListener('click', (e) => {
+  const already = engine.tool === 'pen' && engine.activeSlot === HIGHLIGHTER_SLOT_IDX;
+  engine.activeSlot = HIGHLIGHTER_SLOT_IDX;
+  engine.penSlots[HIGHLIGHTER_SLOT_IDX].type = 'highlighter';
+  engine.setTool('pen');
+  syncToolButtons('pen');
+  if (!already) { closePopover(); return; }
+  openHighlighterPopover(e.currentTarget);
 });
 
 $('btn-tool-hand').addEventListener('click', () => {
@@ -1239,7 +1304,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'PageDown') { e.preventDefault(); engine.goToPage(engine.pageIndex + 1); return; }
 
   if (!ctrl && !e.altKey) {
-    if (k === 'b') { engine.setTool('pen'); syncToolButtons('pen'); }
+    if (k === 'b') { engine.activeSlot = PEN_SLOT_IDX; engine.setTool('pen'); syncToolButtons('pen'); }
+    else if (k === 'm') { engine.activeSlot = HIGHLIGHTER_SLOT_IDX; engine.penSlots[HIGHLIGHTER_SLOT_IDX].type = 'highlighter'; engine.setTool('pen'); syncToolButtons('pen'); }
     else if (k === 'h') { engine.setTool('hand'); syncToolButtons('hand'); }
     else if (k === 'l') { engine.setTool('select'); syncToolButtons('select'); }
     else if (k === 'e') { engine.setTool('eraser'); syncToolButtons('eraser'); }
@@ -1255,16 +1321,18 @@ window.addEventListener('keydown', (e) => {
 
 // ==================== UPDATE NOTIFIER ====================
 
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
+const REMOTE_ORIGIN = 'https://mathink.pages.dev';
 const SEEN_VERSION_KEY = 'mathink_seen_version';
 let lastUpdateCheck = 0;
 let updateModalShownFor = null;
+let nativeUpdateReadyVersion = null;
 
 function escHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function showUpdateModal(info, needsReload) {
+function showUpdateModal(info, needsReload, isNativeInstall = false) {
   if (!modalRoot.classList.contains('hidden')) return;
   updateModalShownFor = info.version;
   const items = Array.isArray(info.changes) ? info.changes : [];
@@ -1279,7 +1347,7 @@ function showUpdateModal(info, needsReload) {
         <button class="mini-btn" id="upd-close">✕</button>
       </div>
       <div class="modal-body">
-        ${info.date ? `<div style="font-size:12px;color:var(--text-faint);margin-bottom:10px;">Phát hành ngày ${escHtml(info.date)}${needsReload ? ' · Có bản mới sẵn sàng cài đặt' : ' · Đã tự động cập nhật'}</div>` : ''}
+        ${info.date ? `<div style="font-size:12px;color:var(--text-faint);margin-bottom:10px;">Phát hành ngày ${escHtml(info.date)}${isNativeInstall ? ' · Bản cài đặt mới đã tải sẵn' : needsReload ? ' · Có bản mới sẵn sàng cập nhật' : ' · Đã tự động cập nhật'}</div>` : ''}
         <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Những điểm mới &amp; đã chỉnh sửa:</div>
         <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.45;color:var(--text-main);">
           ${items.map((c) => `<li>${escHtml(c)}</li>`).join('')}
@@ -1287,10 +1355,13 @@ function showUpdateModal(info, needsReload) {
       </div>
       <div class="modal-footer">
         ${
-          needsReload
+          isNativeInstall
             ? `<button class="btn" id="upd-later">Để sau</button>
-               <button class="btn btn-primary" id="upd-now">Cập nhật ngay</button>`
-            : `<button class="btn btn-primary" id="upd-ok">Đã hiểu</button>`
+               <button class="btn btn-primary" id="upd-install-native">Khởi động lại &amp; Cài ngay</button>`
+            : needsReload
+              ? `<button class="btn" id="upd-later">Để sau</button>
+                 <button class="btn btn-primary" id="upd-now">Cập nhật ngay</button>`
+              : `<button class="btn btn-primary" id="upd-ok">Đã hiểu</button>`
         }
       </div>
     </div>
@@ -1300,37 +1371,91 @@ function showUpdateModal(info, needsReload) {
     if (markSeen) localStorage.setItem(SEEN_VERSION_KEY, info.version);
     closeModal();
   };
-  modalRoot.querySelector('#upd-close')?.addEventListener('click', () => dismiss(!needsReload));
+  modalRoot.querySelector('#upd-close')?.addEventListener('click', () => dismiss(!needsReload && !isNativeInstall));
   modalRoot.querySelector('#upd-later')?.addEventListener('click', () => dismiss(false));
   modalRoot.querySelector('#upd-ok')?.addEventListener('click', () => dismiss(true));
   modalRoot.querySelector('#upd-now')?.addEventListener('click', async () => {
     await saveDraft(engine.serializeDocument());
     localStorage.setItem(SEEN_VERSION_KEY, info.version);
-    window.location.reload();
+    if (window.mathinkDesktop?.reloadFresh) {
+      await window.mathinkDesktop.reloadFresh();
+    } else if (window.location.hostname === '127.0.0.1' && window.location.port === '41789') {
+      window.location.href = `${REMOTE_ORIGIN}/?v=${Date.now()}`;
+    } else {
+      window.location.reload();
+    }
+  });
+  modalRoot.querySelector('#upd-install-native')?.addEventListener('click', async () => {
+    await saveDraft(engine.serializeDocument());
+    localStorage.setItem(SEEN_VERSION_KEY, info.version);
+    window.mathinkDesktop?.installAppUpdate?.();
   });
 }
 
-async function checkForUpdates(force = false) {
-  const now = Date.now();
-  if (!force && now - lastUpdateCheck < 300_000) return;
-  lastUpdateCheck = now;
-  try {
-    const res = await fetch(`/version.json?t=${now}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const info = await res.json();
-    if (!info?.version || updateModalShownFor === info.version) return;
-    const needsReload = info.version !== APP_VERSION;
-    const seen = localStorage.getItem(SEEN_VERSION_KEY);
-    if (needsReload || seen !== info.version) {
-      showUpdateModal(info, needsReload);
-    }
-  } catch { /* offline — ignore silently */ }
+async function fetchLatestVersionInfo(now) {
+  const isLocalFallback = window.location.hostname === '127.0.0.1' && window.location.port === '41789';
+  const urls = isLocalFallback
+    ? [`${REMOTE_ORIGIN}/version.json?t=${now}`, `/version.json?t=${now}`]
+    : [`/version.json?t=${now}`, `${REMOTE_ORIGIN}/version.json?t=${now}`];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) return await res.json();
+    } catch { /* try next */ }
+  }
+  return null;
 }
+
+async function checkForUpdates(force = false, manual = false) {
+  const now = Date.now();
+  if (!force && now - lastUpdateCheck < 60_000) return;
+  lastUpdateCheck = now;
+  if (manual) {
+    showToast('Đang kiểm tra bản cập nhật...');
+    window.mathinkDesktop?.checkAppUpdate?.();
+  }
+  const info = await fetchLatestVersionInfo(now);
+  if (!info?.version) {
+    if (manual) showToast('Không kết nối được máy chủ cập nhật (kiểm tra mạng)');
+    return;
+  }
+  const isNativeInstall = Boolean(nativeUpdateReadyVersion && nativeUpdateReadyVersion === info.version);
+  const needsReload = info.version !== APP_VERSION || (window.location.hostname === '127.0.0.1' && window.location.port === '41789');
+  if (manual) {
+    if (needsReload || isNativeInstall) {
+      updateModalShownFor = null;
+      showUpdateModal(info, needsReload, isNativeInstall);
+    } else {
+      showToast(`Bạn đang dùng bản mới nhất (v${APP_VERSION})`);
+    }
+    return;
+  }
+  if (updateModalShownFor === info.version && !isNativeInstall) return;
+  const seen = localStorage.getItem(SEEN_VERSION_KEY);
+  if (isNativeInstall || needsReload || seen !== info.version) {
+    showUpdateModal(info, needsReload, isNativeInstall);
+  }
+}
+
+window.mathinkDesktop?.onAppUpdateStatus?.(async (payload) => {
+  if (payload?.status === 'downloading') {
+    showToast(`Đang tải bản cập nhật ứng dụng v${payload.version || ''}...`);
+  } else if (payload?.status === 'downloaded') {
+    nativeUpdateReadyVersion = payload.version || 'mới';
+    const info = (await fetchLatestVersionInfo(Date.now())) || {
+      version: nativeUpdateReadyVersion,
+      title: `Đã tải xong MathInk v${nativeUpdateReadyVersion}`,
+      changes: ['Khởi động lại ứng dụng để cài đặt tự động bản mới nhất.']
+    };
+    updateModalShownFor = null;
+    showUpdateModal(info, true, true);
+  }
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') checkForUpdates(false);
 });
-setInterval(() => checkForUpdates(false), 900_000);
+setInterval(() => checkForUpdates(false), 300_000);
 
 // ==================== BOOTSTRAP ====================
 

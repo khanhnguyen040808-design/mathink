@@ -1,6 +1,6 @@
 {
   "name": "mathink",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "MathInk — Bảng viết tay Toán & Vật Lý miễn phí",
   "private": true,
   "type": "module",
@@ -11,9 +11,10 @@
     "preview": "vite preview --port 4173",
     "deploy": "wrangler pages deploy dist --project-name mathink",
     "desktop": "vite build && electron .",
-    "build:exe": "vite build && electron-builder --win portable --x64"
+    "build:exe": "vite build && electron-builder --win nsis portable --x64 --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "jspdf": "^2.5.2",
     "katex": "^0.16.21",
     "lucide": "^0.469.0",
@@ -36,17 +37,40 @@
       "dist/**/*",
       "electron/**/*"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "khanhnguyen040808-design",
+        "repo": "mathink"
+      }
+    ],
     "win": {
       "signAndEditExecutable": false,
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "MathInk-Setup-v${version}-x64.exe"
+    },
     "portable": {
-      "artifactName": "MathInk-v${version}-Windows-x64.exe"
+      "artifactName": "MathInk-Portable-v${version}-x64.exe"
     }
   }
 }

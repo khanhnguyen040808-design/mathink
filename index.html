@@ -47,13 +47,15 @@
       </button>
     </div>
 
-    <!-- Cluster 3: 8 Quick Pen Slots -->
-    <div class="pen-slots tb-cluster" id="pen-slots" role="group" aria-label="8 ô bút nhanh"></div>
-
-    <!-- Cluster 4: Interaction Tools -->
+    <!-- Cluster 3: Interaction Tools (Pen & Highlighter separated, clean monochrome) -->
     <div class="tb-cluster">
-      <button class="tb-btn tool-mode active" data-tool="pen" id="btn-tool-pen" title="Chế độ viết bút (B)" aria-label="Viết bút">
+      <button class="tb-btn tool-mode active" data-tool="pen" id="btn-tool-pen" title="Bút viết — bấm lần 2 để chọn loại bút, màu, cỡ nét &amp; kiểu nét (B)" aria-label="Bút viết">
         <i data-lucide="pen-tool"></i>
+        <span class="tool-color-bar" id="pen-color-bar"></span>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="highlighter" id="btn-tool-highlighter" title="Bút dạ quang (Highlight) — bấm lần 2 để chọn màu &amp; cỡ nét (M)" aria-label="Bút dạ quang">
+        <i data-lucide="highlighter"></i>
+        <span class="tool-color-bar" id="hl-color-bar"></span>
       </button>
       <button class="tb-btn tool-mode" data-tool="eraser" id="btn-tool-eraser" title="Tẩy nét vẽ — bấm lần 2 để chọn kiểu &amp; cỡ tẩy (E)" aria-label="Tẩy">
         <i data-lucide="eraser"></i>
@@ -177,6 +179,9 @@
         </button>
       </div>
     </main>
+
+    <!-- Right-Side Compact Shapes / 3D Dock (zero top-area loss) -->
+    <aside class="shapes-dock hidden" id="shapes-dock" aria-label="Thư viện hình mẫu 2D và 3D"></aside>
   </div>
 
   <!-- POPOVERS CONTAINER -->

@@ -1,12 +1,10 @@
 {
-  "version": "2.3.0",
-  "date": "30/12/2026",
-  "title": "Bản cập nhật MathInk v2.3.0",
+  "version": "2.3.1",
+  "date": "31/12/2026",
+  "title": "Bản cập nhật MathInk v2.3.1",
   "changes": [
-    "Chọn kiểu nét bút (Nét liền, Đứt gạch, Đứt chấm) cho từng ô bút nhanh và tự động lưu",
-    "Mở rộng 12 mẫu giấy & bảng viết: bổ sung Hệ trục Oxy, Giấy Cornell, Ô ly nhỏ Toán, Kẻ ngang vàng kem, Graph mm và Kẻ ngang 2 cột",
-    "Công cụ Băng keo (T) che/mở đáp án trực tiếp trên trang với 3 màu và nút Mở/Che tất cả",
-    "Chế độ Chia đôi màn hình (Đề bài PDF bên trái — Bảng giải bên phải) hỗ trợ kéo chỉnh tỷ lệ và cắt câu hỏi trực tiếp sang bảng",
-    "Làm mới thanh công cụ gọn gàng theo từng cụm màu sắc, tách riêng cụm Hoàn tác / Làm lại ở góc dưới bên trái"
+    "Tinh gọn thanh công cụ: bỏ hàng 8 ô bút, tách riêng nút Bút viết (bấm lần 2 chọn loại bút, màu, cỡ nét, kiểu nét) và Bút dạ quang (Highlight), đưa màu icon về đơn sắc giản dị",
+    "Chuyển bảng Hình mẫu 2D/3D sang thanh trượt gọn bên mép phải — không chiếm diện tích phía trên khi vẽ hình không gian",
+    "Nâng cấp cơ chế tự cập nhật toàn phần (bộ cài Setup tích hợp electron-updater + kiểm tra cập nhật thủ công trong Menu + tải lại xóa cache sạch)"
   ]
 }
