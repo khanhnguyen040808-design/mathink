@@ -1,4 +1,4 @@
-// MathInk v2.0 — Main Application Controller
+// MathInk v2.3.0 — Main Application Controller
 import './styles.css';
 import { createIcons, icons } from 'lucide';
 import {
@@ -7,7 +7,7 @@ import {
   saveLecture, listLectures, getLecture, deleteLecture,
   saveDraft, loadDraft
 } from './modules/storage.js';
-import { BoardEngine, PEN_SWATCHES } from './modules/canvasEngine.js';
+import { BoardEngine, PEN_SWATCHES, PAPER_TEMPLATES } from './modules/canvasEngine.js';
 import { SHAPE_CATALOG, SHAPE_TABS, getShapeIconSvg } from './modules/shapes.js';
 import { GeometryToolkit } from './modules/geometryTools.js';
 import { openGraphModal, openBBTModal } from './modules/graphAndBBT.js';
@@ -16,6 +16,7 @@ import {
   registerPdfBytes, renderLazyPdfPage,
   AnswerCurtainWidget, CountdownTimerWidget, FloatingWebWidget, LectureRecorderWidget
 } from './modules/teachingTools.js';
+import { SplitPdfController } from './modules/splitPdfPane.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -91,6 +92,20 @@ const answerCurtain = new AnswerCurtainWidget(floatingLayer);
 const countdownTimer = new CountdownTimerWidget(floatingLayer, { onToast: showToast });
 const floatingWeb = new FloatingWebWidget(floatingLayer);
 const lectureRecorder = new LectureRecorderWidget(floatingLayer, { onToast: showToast });
+const splitPdf = new SplitPdfController({
+  paneEl: $('split-pdf-pane'),
+  resizerEl: $('split-resizer'),
+  workspaceEl: $('workspace'),
+  onCropInsert: (dataUrl, w, h) => {
+    engine.insertImage(dataUrl, w, h);
+    showToast('Đã cắt đề PDF sang bảng giải');
+  },
+  onLayoutChange: () => {
+    $('btn-split-screen')?.classList.toggle('active', splitPdf.isOpen());
+    engine.fitWidth();
+  },
+  onToast: showToast
+});
 
 // ==================== SETTINGS & THEME ====================
 
@@ -102,9 +117,22 @@ function applySettings() {
   $('btn-pen-only-quick').classList.toggle('active', Boolean(settings.penOnly));
 
   const themeBtn = $('btn-theme');
-  themeBtn.innerHTML = `<i data-lucide="${settings.theme === 'dark' ? 'sun' : 'moon'}"></i>`;
+  if (themeBtn) {
+    themeBtn.innerHTML = `<i data-lucide="${settings.theme === 'dark' ? 'sun' : 'moon'}"></i>`;
+  }
   engine.renderPaper();
   refreshIcons();
+}
+
+function toggleTheme() {
+  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+  saveSettings(settings);
+  applySettings();
+}
+
+function persistPenSlots() {
+  settings.penSlots = engine.penSlots.map((s) => ({ ...s }));
+  saveSettings(settings);
 }
 
 function scheduleAutoSave() {
@@ -165,8 +193,10 @@ function renderPenSlots() {
   engine.penSlots.forEach((slot, idx) => {
     const btn = document.createElement('button');
     const isActive = engine.tool === 'pen' && engine.activeSlot === idx;
+    const lineStyle = slot.lineStyle || 'solid';
     btn.className = `pen-slot ${isActive ? 'active' : ''} ${slot.type === 'highlighter' ? 'highlighter' : ''}`;
-    btn.title = `Bút ${idx + 1} (bấm lần 2 để đổi loại, màu, cỡ nét)`;
+    btn.dataset.lineStyle = lineStyle;
+    btn.title = `Bút ${idx + 1} (bấm lần 2 để đổi loại, kiểu nét, màu, cỡ nét)`;
     const dotSize = Math.max(8, Math.min(18, Math.round(slot.size * 1.4 + 6)));
     btn.innerHTML = `<span class="pen-dot" style="width:${dotSize}px;height:${dotSize}px;background:${slot.color};"></span>`;
     btn.addEventListener('click', () => {
@@ -190,6 +220,12 @@ function openPenPopover(anchorEl, idx) {
     ['ballpoint', 'Bút bi nét đều'],
     ['highlighter', 'Bút dạ quang']
   ];
+  const lineStyles = [
+    ['solid', 'Nét liền'],
+    ['dashed', 'Đứt gạch'],
+    ['dotted', 'Đứt chấm']
+  ];
+  const curStyle = slot.lineStyle || 'solid';
   const pop = openPopover(
     `pen_${idx}`,
     anchorEl,
@@ -197,6 +233,15 @@ function openPenPopover(anchorEl, idx) {
       <div class="pop-title">Loại bút (Ô ${idx + 1})</div>
       <div class="pen-type-grid">
         ${penTypes.map(([id, label]) => `<button class="pen-type-btn ${slot.type === id ? 'active' : ''}" data-pt="${id}">${label}</button>`).join('')}
+      </div>
+      <div class="pop-title">Kiểu nét</div>
+      <div class="line-style-row">
+        ${lineStyles.map(([id, label]) => `
+          <button class="ls-btn ${curStyle === id ? 'active' : ''}" data-ls="${id}">
+            <span class="ls-sample ls-${id}"></span>
+            <span>${label}</span>
+          </button>
+        `).join('')}
       </div>
       <div class="pop-title">Màu nét (18 màu &amp; tự chọn)</div>
       <div class="swatch-grid">
@@ -220,25 +265,37 @@ function openPenPopover(anchorEl, idx) {
       slot.type = b.dataset.pt;
       if (slot.type === 'highlighter' && slot.size < 12) slot.size = 18;
       if (slot.type !== 'highlighter' && slot.size > 12) slot.size = 3.5;
+      persistPenSlots();
       renderPenSlots();
       activePopoverKey = null;
       openPenPopover($('pen-slots').children[idx], idx);
     });
   });
+  pop.querySelectorAll('[data-ls]').forEach((b) => {
+    b.addEventListener('click', () => {
+      slot.lineStyle = b.dataset.ls;
+      persistPenSlots();
+      renderPenSlots();
+      pop.querySelectorAll('[data-ls]').forEach((el) => el.classList.toggle('active', el === b));
+    });
+  });
   pop.querySelectorAll('[data-col]').forEach((b) => {
     b.addEventListener('click', () => {
       slot.color = b.dataset.col;
+      persistPenSlots();
       renderPenSlots();
       closePopover();
     });
   });
   pop.querySelector('#pen-custom-color').addEventListener('input', (e) => {
     slot.color = e.target.value;
+    persistPenSlots();
     renderPenSlots();
   });
   pop.querySelector('#pen-size-range').addEventListener('input', (e) => {
     slot.size = Number(e.target.value);
     pop.querySelector('#pen-size-val').textContent = `${slot.size}px`;
+    persistPenSlots();
     renderPenSlots();
   });
 }
@@ -293,14 +350,17 @@ function renderSidebarPages() {
 // ==================== POPOVERS: MENU, PAPER, RULER, SHAPES, GRAPH, UTILS, SELECT, ERASER ====================
 
 $('btn-menu').addEventListener('click', (e) => {
+  const isDarkTheme = settings.theme === 'dark';
   const pop = openPopover(
     'main_menu',
     e.currentTarget,
     `
       <div class="pop-title">Bài giảng &amp; Tệp</div>
+      <button class="menu-item" id="m-new-doc"><i data-lucide="file-plus-2"></i> Bài giảng mới <span class="kbd">Ctrl+N</span></button>
       <button class="menu-item" id="m-library"><i data-lucide="folder-open"></i> Mở bài giảng (Thư viện)</button>
       <button class="menu-item" id="m-save"><i data-lucide="save"></i> Lưu &amp; Xuất (.pdf / .png / .mathink) <span class="kbd">Ctrl+S</span></button>
       <button class="menu-item" id="m-open-file"><i data-lucide="file-up"></i> Mở tệp .mathink từ máy</button>
+      <button class="menu-item" id="m-paste"><i data-lucide="clipboard-paste"></i> Dán ảnh từ Clipboard <span class="kbd">Ctrl+V</span></button>
       <div class="menu-divider"></div>
       <div class="pop-title">Đề bài &amp; Tài liệu</div>
       <button class="menu-item" id="m-pdf-bg"><i data-lucide="file-text"></i> Mở PDF viết trực tiếp (nguyên trang)</button>
@@ -308,18 +368,22 @@ $('btn-menu').addEventListener('click', (e) => {
       <button class="menu-item" id="m-split-doc"><i data-lucide="file-spreadsheet"></i> Tách câu đề bài &amp; Chừa chỗ chữa</button>
       <button class="menu-item" id="m-import-doc"><i data-lucide="file-input"></i> Nhập đề bài (PDF / Word / TXT / Ảnh)</button>
       <div class="menu-divider"></div>
+      <button class="menu-item" id="m-theme"><i data-lucide="${isDarkTheme ? 'sun' : 'moon'}"></i> Giao diện: ${isDarkTheme ? 'Đang tối (Chuyển sáng)' : 'Đang sáng (Chuyển tối)'}</button>
       <button class="menu-item" id="m-settings"><i data-lucide="settings"></i> Cài đặt bút &amp; Bảng vẽ</button>
       <button class="menu-item danger" id="m-clear-page"><i data-lucide="trash-2"></i> Xóa sạch trang hiện tại</button>
     `
   );
   if (!pop) return;
+  pop.querySelector('#m-new-doc').addEventListener('click', () => { closePopover(); createNewDocument(); });
   pop.querySelector('#m-library').addEventListener('click', () => { closePopover(); openLibraryModal(); });
   pop.querySelector('#m-save').addEventListener('click', () => { closePopover(); openSaveExportModal(); });
   pop.querySelector('#m-open-file').addEventListener('click', () => { closePopover(); $('input-open-mathink').click(); });
+  pop.querySelector('#m-paste').addEventListener('click', () => { closePopover(); pasteFromClipboard(); });
   pop.querySelector('#m-pdf-bg').addEventListener('click', () => { closePopover(); $('input-pdf-bg').click(); });
   pop.querySelector('#m-pdf-crop').addEventListener('click', () => { closePopover(); pdfCropper.open(); });
   pop.querySelector('#m-split-doc').addEventListener('click', () => { closePopover(); $('input-split-doc').click(); });
   pop.querySelector('#m-import-doc').addEventListener('click', () => { closePopover(); $('input-import-doc').click(); });
+  pop.querySelector('#m-theme').addEventListener('click', () => { closePopover(); toggleTheme(); });
   pop.querySelector('#m-settings').addEventListener('click', () => { closePopover(); openSettingsModal(); });
   pop.querySelector('#m-clear-page').addEventListener('click', () => {
     closePopover();
@@ -329,24 +393,16 @@ $('btn-menu').addEventListener('click', (e) => {
 });
 
 $('btn-paper').addEventListener('click', (e) => {
-  const templates = [
-    ['ruled', 'Vở kẻ ngang'],
-    ['grid', 'Ô ly Toán'],
-    ['dot', 'Chấm bi'],
-    ['blank', 'Giấy trắng'],
-    ['blackboard', 'Bảng đen'],
-    ['greenboard', 'Bảng xanh']
-  ];
   const pop = openPopover(
     'paper',
     e.currentTarget,
     `
-      <div class="pop-title">Mẫu giấy &amp; Bảng phấn</div>
+      <div class="pop-title">Mẫu giấy &amp; Bảng phấn (12 mẫu)</div>
       <div class="paper-grid">
-        ${templates.map(([id, label]) => `
-          <button class="paper-opt ${engine.doc.paperType === id ? 'active' : ''}" data-paper="${id}">
-            <span class="paper-preview ${id}"></span>
-            <span>${label}</span>
+        ${PAPER_TEMPLATES.map((tpl) => `
+          <button class="paper-opt ${engine.doc.paperType === tpl.id ? 'active' : ''}" data-paper="${tpl.id}">
+            <span class="paper-preview ${tpl.id}"></span>
+            <span>${tpl.label}</span>
           </button>
         `).join('')}
       </div>
@@ -354,16 +410,19 @@ $('btn-paper').addEventListener('click', (e) => {
         <input type="checkbox" id="paper-margin" ${engine.doc.showMarginTitle ? 'checked' : ''} />
         Hiện lề đỏ &amp; khung TITLE
       </label>
-    `
+    `,
+    'paper-popover'
   );
   if (!pop) return;
   pop.querySelectorAll('[data-paper]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const p = btn.dataset.paper;
+      const tpl = PAPER_TEMPLATES.find((t) => t.id === p);
       engine.doc.paperType = p;
       // Auto-switch ink to white chalk when selecting dark boards
-      if ((p === 'blackboard' || p === 'greenboard') && engine.activePen.color === '#0f172a') {
+      if (tpl?.isDark && engine.activePen.color === '#0f172a') {
         engine.activePen.color = '#ffffff';
+        persistPenSlots();
         renderPenSlots();
       }
       engine.renderPaper();
@@ -498,16 +557,22 @@ $('btn-calc').addEventListener('click', (e) => {
   });
 });
 
+$('btn-split-screen').addEventListener('click', () => {
+  closePopover();
+  splitPdf.toggle();
+});
+
 $('btn-utils').addEventListener('click', (e) => {
   const pop = openPopover(
     'utils',
     e.currentTarget,
     `
       <div class="pop-title">Tiện ích giảng dạy</div>
+      <button class="menu-item ${splitPdf.isOpen() ? 'active' : ''}" id="u-split-screen"><i data-lucide="columns-2"></i> Chia đôi màn hình (PDF | Bảng)</button>
       <button class="menu-item" id="u-katex"><i data-lucide="sigma"></i> Chèn chữ &amp; Công thức Toán (KaTeX)</button>
       <button class="menu-item" id="u-pdf-bg"><i data-lucide="file-text"></i> Mở PDF viết trực tiếp (nguyên trang)</button>
       <button class="menu-item" id="u-pdf-crop"><i data-lucide="scissors"></i> Cắt từng câu từ PDF</button>
-      <button class="menu-item" id="u-split"><i data-lucide="columns-2"></i> Tách câu đề bài &amp; Chừa chỗ chữa</button>
+      <button class="menu-item" id="u-split"><i data-lucide="file-spreadsheet"></i> Tách câu đề bài &amp; Chừa chỗ chữa</button>
       <button class="menu-item" id="u-import"><i data-lucide="file-up"></i> Nhập đề bài (PDF / Word / TXT / Ảnh)</button>
       <div class="menu-divider"></div>
       <button class="menu-item" id="u-curtain"><i data-lucide="panel-bottom"></i> Rèm che đáp án</button>
@@ -517,6 +582,7 @@ $('btn-utils').addEventListener('click', (e) => {
     `
   );
   if (!pop) return;
+  pop.querySelector('#u-split-screen').addEventListener('click', () => { closePopover(); splitPdf.toggle(); });
   pop.querySelector('#u-katex').addEventListener('click', () => {
     closePopover();
     openFormulaModal({ modalRoot, onInsert: (url, w, h) => engine.insertImage(url, w, h) });
@@ -549,6 +615,55 @@ $('btn-tool-laser').addEventListener('click', () => {
   closePopover();
   engine.setTool('laser');
   syncToolButtons('laser');
+});
+
+function openTapePopover(anchorEl) {
+  const tapeColors = [
+    ['#fde047', 'Vàng'],
+    ['#bae6fd', 'Xanh dương'],
+    ['#cbd5e1', 'Xám']
+  ];
+  const pop = openPopover(
+    'tape_opts',
+    anchorEl,
+    `
+      <div class="pop-title">Băng keo che đáp án (T)</div>
+      <div style="font-size:12px;color:var(--text-muted);padding:0 4px 6px;">Kéo trên bảng để tạo băng keo che đáp án; bấm vào băng keo để mở/che.</div>
+      <div class="pop-title">Màu băng keo</div>
+      <div class="tape-swatch-row">
+        ${tapeColors.map(([c, label]) => `
+          <button class="tape-swatch ${engine.tapeColor === c ? 'active' : ''}" data-tc="${c}" title="${label}" style="background:${c};"></button>
+        `).join('')}
+      </div>
+      <div class="menu-divider"></div>
+      <button class="menu-item" id="tape-reveal-all"><i data-lucide="eye"></i> Mở tất cả trên trang</button>
+      <button class="menu-item" id="tape-hide-all"><i data-lucide="eye-off"></i> Che tất cả trên trang</button>
+    `
+  );
+  if (!pop) return;
+  pop.querySelectorAll('[data-tc]').forEach((b) => {
+    b.addEventListener('click', () => {
+      engine.setTapeColor(b.dataset.tc);
+      pop.querySelectorAll('[data-tc]').forEach((el) => el.classList.toggle('active', el === b));
+      closePopover();
+    });
+  });
+  pop.querySelector('#tape-reveal-all').addEventListener('click', () => {
+    engine.revealAllTapes(true);
+    closePopover();
+  });
+  pop.querySelector('#tape-hide-all').addEventListener('click', () => {
+    engine.revealAllTapes(false);
+    closePopover();
+  });
+}
+
+$('btn-tool-tape').addEventListener('click', (e) => {
+  const already = engine.tool === 'tape';
+  engine.setTool('tape');
+  syncToolButtons('tape');
+  if (!already) { closePopover(); return; }
+  openTapePopover(e.currentTarget);
 });
 
 $('btn-tool-select').addEventListener('click', (e) => {
@@ -1005,16 +1120,10 @@ $('btn-add-page').addEventListener('click', addNewPageAndScroll);
 $('btn-add-page-top').addEventListener('click', addNewPageAndScroll);
 $('btn-add-page-bottom').addEventListener('click', addNewPageAndScroll);
 
-$('btn-new-doc').addEventListener('click', () => {
+function createNewDocument() {
   if (!confirm('Tạo bài giảng trắng mới? (Bài hiện tại vẫn giữ trong Thư viện nếu bạn đã lưu)')) return;
   engine.loadDocument({ title: 'Bài giảng mới', subject: 'Toán học', paperType: engine.doc.paperType, pages: [] });
-});
-
-$('btn-theme').addEventListener('click', () => {
-  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
-  saveSettings(settings);
-  applySettings();
-});
+}
 
 $('btn-zoom-in').addEventListener('click', () => engine.applyZoom(engine.zoom + 0.1));
 $('btn-zoom-out').addEventListener('click', () => engine.applyZoom(engine.zoom - 0.1));
@@ -1056,7 +1165,6 @@ async function pasteFromClipboard() {
     showToast('Dùng Ctrl+V để dán ảnh từ Clipboard');
   }
 }
-$('btn-paste').addEventListener('click', pasteFromClipboard);
 
 window.addEventListener('paste', async (e) => {
   if (e.target.closest('input, textarea')) return;
@@ -1121,7 +1229,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && k === 'y') { e.preventDefault(); engine.redo(); return; }
   if (ctrl && k === 'c' && engine.selectedIds.size) { e.preventDefault(); engine.copySelection(); return; }
   if (ctrl && k === 'x' && engine.selectedIds.size) { e.preventDefault(); engine.cutSelection(); return; }
-  if (ctrl && k === 'n') { e.preventDefault(); $('btn-new-doc').click(); return; }
+  if (ctrl && k === 'n') { e.preventDefault(); createNewDocument(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (engine.selectedIds.size) { e.preventDefault(); engine.deleteSelection(); }
     return;
@@ -1135,6 +1243,7 @@ window.addEventListener('keydown', (e) => {
     else if (k === 'h') { engine.setTool('hand'); syncToolButtons('hand'); }
     else if (k === 'l') { engine.setTool('select'); syncToolButtons('select'); }
     else if (k === 'e') { engine.setTool('eraser'); syncToolButtons('eraser'); }
+    else if (k === 't') { engine.setTool('tape'); syncToolButtons('tape'); }
     else if (k === 'r') $('btn-ruler').click();
     else if (k === 's') $('btn-shapes').click();
     else if (k === 'g') $('btn-graph').click();
@@ -1146,7 +1255,7 @@ window.addEventListener('keydown', (e) => {
 
 // ==================== UPDATE NOTIFIER ====================
 
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const SEEN_VERSION_KEY = 'mathink_seen_version';
 let lastUpdateCheck = 0;
 let updateModalShownFor = null;
@@ -1226,6 +1335,9 @@ setInterval(() => checkForUpdates(false), 900_000);
 // ==================== BOOTSTRAP ====================
 
 async function init() {
+  if (Array.isArray(settings.penSlots) && settings.penSlots.length) {
+    engine.penSlots = engine.hydratePenSlots(settings.penSlots);
+  }
   applySettings();
   updateAccountChip();
   renderPenSlots();

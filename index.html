@@ -16,35 +16,21 @@
 
   <!-- TOP TOOLBAR -->
   <header class="topbar" id="topbar" role="banner">
-    <div class="tb-group tb-left">
+    <!-- Cluster 1: File & Paper -->
+    <div class="tb-cluster">
       <button class="tb-btn" id="btn-menu" title="Menu tệp, Thư viện, PDF/Word &amp; Cài đặt" aria-label="Menu chính">
         <i data-lucide="menu"></i>
-      </button>
-      <button class="tb-btn" id="btn-save" title="Lưu bài giảng, đặt tên &amp; xuất file (Ctrl+S)" aria-label="Lưu bài giảng">
-        <i data-lucide="save"></i>
       </button>
       <button class="tb-btn" id="btn-toggle-sidebar" title="Ẩn/Hiện thanh trang bên trái" aria-label="Thanh trang">
         <i data-lucide="panel-left"></i>
       </button>
-      <span class="tb-sep"></span>
-      <button class="tb-btn" id="btn-undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
-        <i data-lucide="undo-2"></i>
-      </button>
-      <button class="tb-btn" id="btn-redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
-        <i data-lucide="redo-2"></i>
-      </button>
-      <button class="tb-btn" id="btn-paste" title="Dán ảnh từ Clipboard (Ctrl+V)" aria-label="Dán ảnh">
-        <i data-lucide="clipboard-paste"></i>
-      </button>
-      <button class="tb-btn" id="btn-new-doc" title="Tạo bài giảng mới (Ctrl+N)" aria-label="Bài giảng mới">
-        <i data-lucide="file-plus-2"></i>
-      </button>
-      <button class="tb-btn" id="btn-paper" title="Cài đặt giấy, bảng xanh/đen, lề đỏ" aria-label="Cài đặt giấy">
+      <button class="tb-btn" id="btn-paper" title="Cài đặt giấy (12 mẫu), bảng xanh/đen, lề đỏ" aria-label="Cài đặt giấy">
         <i data-lucide="sliders-horizontal"></i>
       </button>
     </div>
 
-    <div class="tb-group tb-center">
+    <!-- Cluster 2: Document & Pages -->
+    <div class="tb-cluster tb-cluster-doc">
       <button class="tb-btn tb-sm" id="btn-prev-page" title="Trang trước (PageUp)" aria-label="Trang trước">
         <i data-lucide="chevron-left"></i>
       </button>
@@ -61,13 +47,33 @@
       </button>
     </div>
 
-    <div class="tb-group tb-right">
-      <!-- 8 Quick Pen Slots -->
-      <div class="pen-slots" id="pen-slots" role="group" aria-label="8 ô bút nhanh"></div>
+    <!-- Cluster 3: 8 Quick Pen Slots -->
+    <div class="pen-slots tb-cluster" id="pen-slots" role="group" aria-label="8 ô bút nhanh"></div>
 
-      <span class="tb-sep"></span>
+    <!-- Cluster 4: Interaction Tools -->
+    <div class="tb-cluster">
+      <button class="tb-btn tool-mode active" data-tool="pen" id="btn-tool-pen" title="Chế độ viết bút (B)" aria-label="Viết bút">
+        <i data-lucide="pen-tool"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="eraser" id="btn-tool-eraser" title="Tẩy nét vẽ — bấm lần 2 để chọn kiểu &amp; cỡ tẩy (E)" aria-label="Tẩy">
+        <i data-lucide="eraser"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="tape" id="btn-tool-tape" title="Băng keo che/mở đáp án — bấm lần 2 để chọn màu &amp; che/mở nhanh (T)" aria-label="Băng keo che đáp án">
+        <i data-lucide="eye-off"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="select" id="btn-tool-select" title="Chọn vùng (Chữ nhật / Lasso) &amp; Giãn khoảng trống (L)" aria-label="Chọn vùng">
+        <i data-lucide="box-select"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="hand" id="btn-tool-hand" title="Bàn tay kéo / lướt trang (H)" aria-label="Bàn tay">
+        <i data-lucide="hand"></i>
+      </button>
+      <button class="tb-btn tool-mode" data-tool="laser" id="btn-tool-laser" title="Chấm đỏ chỉ bài (Laser Pointer)" aria-label="Con trỏ laser">
+        <i data-lucide="disc-2"></i>
+      </button>
+    </div>
 
-      <!-- STEM Tools -->
+    <!-- Cluster 5: STEM & Teaching -->
+    <div class="tb-cluster">
       <button class="tb-btn" id="btn-ruler" title="Thước thẳng (bám nét), Thước đo độ &amp; Compa (R)" aria-label="Bộ thước hình học">
         <i data-lucide="ruler"></i>
       </button>
@@ -77,37 +83,22 @@
       <button class="tb-btn" id="btn-graph" title="Đồ thị hàm số Oxy &amp; Bảng biến thiên (G)" aria-label="Đồ thị và Bảng biến thiên">
         <i data-lucide="line-chart"></i>
       </button>
+      <button class="tb-btn" id="btn-split-screen" title="Chia đôi màn hình: Đề bài PDF bên trái — Bảng giải bên phải" aria-label="Chia đôi màn hình PDF">
+        <i data-lucide="columns-2"></i>
+      </button>
       <button class="tb-btn" id="btn-calc" title="Tải máy tính Casio fx-580VN X về máy (.zip) (C)" aria-label="Tải Casio fx-580VN X">
         <i data-lucide="calculator"></i>
       </button>
       <button class="tb-btn" id="btn-utils" title="Tiện ích giảng dạy (KaTeX, PDF, Rèm, Đồng hồ, Web, Ghi hình)" aria-label="Tiện ích giảng dạy">
         <i data-lucide="layout-grid"></i>
       </button>
+    </div>
 
-      <span class="tb-sep"></span>
-
-      <!-- Interaction Modes -->
-      <button class="tb-btn tool-mode active" data-tool="pen" id="btn-tool-pen" title="Chế độ viết bút (B)" aria-label="Viết bút">
-        <i data-lucide="pen-tool"></i>
-      </button>
-      <button class="tb-btn tool-mode" data-tool="hand" id="btn-tool-hand" title="Bàn tay kéo / lướt trang (H)" aria-label="Bàn tay">
-        <i data-lucide="hand"></i>
-      </button>
-      <button class="tb-btn tool-mode" data-tool="select" id="btn-tool-select" title="Chọn vùng (Chữ nhật / Lasso) &amp; Giãn khoảng trống (L)" aria-label="Chọn vùng">
-        <i data-lucide="box-select"></i>
-      </button>
-      <button class="tb-btn tool-mode" data-tool="eraser" id="btn-tool-eraser" title="Tẩy nét vẽ — bấm lần 2 để chọn kiểu &amp; cỡ tẩy (E)" aria-label="Tẩy">
-        <i data-lucide="eraser"></i>
-      </button>
-      <button class="tb-btn tool-mode" data-tool="laser" id="btn-tool-laser" title="Chấm đỏ chỉ bài (Laser Pointer)" aria-label="Con trỏ laser">
-        <i data-lucide="disc-2"></i>
-      </button>
-
-      <span class="tb-sep"></span>
-
-      <!-- Theme & Free Account -->
-      <button class="tb-btn" id="btn-theme" title="Chuyển giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng Tối">
-        <i data-lucide="moon"></i>
+    <!-- Cluster 6: Share & Account -->
+    <div class="tb-cluster tb-cluster-actions">
+      <button class="save-pill" id="btn-save" title="Lưu bài giảng, đặt tên &amp; xuất file (Ctrl+S)" aria-label="Lưu bài giảng">
+        <i data-lucide="share-2"></i>
+        <span>Lưu</span>
       </button>
       <button class="account-chip" id="btn-account" title="Đăng nhập / Đăng ký miễn phí để quản lý bài giảng theo tài khoản">
         <i data-lucide="user-circle-2"></i>
@@ -141,6 +132,10 @@
       </div>
     </aside>
 
+    <!-- Split-Screen Left PDF Pane (hidden by default) -->
+    <section class="split-pdf-pane hidden" id="split-pdf-pane" aria-label="Đề bài PDF chia đôi"></section>
+    <div class="split-resizer hidden" id="split-resizer" role="separator" aria-orientation="vertical" title="Kéo để chỉnh tỷ lệ chia đôi"></div>
+
     <!-- Main Scrollable Board Viewport -->
     <main class="viewport" id="viewport">
       <div class="stage-scroller" id="stage-scroller">
@@ -156,6 +151,16 @@
             <span>Thêm trang tiếp theo</span>
           </button>
         </div>
+      </div>
+
+      <!-- Bottom-Left Undo / Redo Floating Pill -->
+      <div class="undo-pill" id="undo-pill">
+        <button class="sp-btn" id="btn-undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
+          <i data-lucide="undo-2"></i>
+        </button>
+        <button class="sp-btn" id="btn-redo" title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
+          <i data-lucide="redo-2"></i>
+        </button>
       </div>
 
       <!-- Bottom-Right Zoom & Status Pill -->

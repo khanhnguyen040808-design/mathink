@@ -6,14 +6,29 @@ export const PAGE_W = 1120;
 export const PAGE_H = 1580;
 
 export const DEFAULT_PEN_SLOTS = [
-  { type: 'fountain', color: '#dc2626', size: 3.5 },
-  { type: 'fountain', color: '#1d4ed8', size: 3.2 },
-  { type: 'fountain', color: '#15803d', size: 3.2 },
-  { type: 'highlighter', color: '#eab308', size: 18 },
-  { type: 'ballpoint', color: '#0f172a', size: 2.2 },
-  { type: 'fountain', color: '#0f172a', size: 3.4 },
-  { type: 'calligraphy', color: '#1e293b', size: 5.0 },
-  { type: 'pencil', color: '#ea580c', size: 3.6 }
+  { type: 'fountain', color: '#dc2626', size: 3.5, lineStyle: 'solid' },
+  { type: 'fountain', color: '#1d4ed8', size: 3.2, lineStyle: 'solid' },
+  { type: 'fountain', color: '#15803d', size: 3.2, lineStyle: 'solid' },
+  { type: 'highlighter', color: '#eab308', size: 18, lineStyle: 'solid' },
+  { type: 'ballpoint', color: '#0f172a', size: 2.2, lineStyle: 'solid' },
+  { type: 'fountain', color: '#0f172a', size: 3.4, lineStyle: 'solid' },
+  { type: 'calligraphy', color: '#1e293b', size: 5.0, lineStyle: 'solid' },
+  { type: 'pencil', color: '#ea580c', size: 3.6, lineStyle: 'solid' }
+];
+
+export const PAPER_TEMPLATES = [
+  { id: 'ruled', label: 'Vở kẻ ngang', isDark: false },
+  { id: 'grid', label: 'Ô ly Toán', isDark: false },
+  { id: 'dot', label: 'Chấm bi', isDark: false },
+  { id: 'blank', label: 'Giấy trắng', isDark: false },
+  { id: 'blackboard', label: 'Bảng đen', isDark: true },
+  { id: 'greenboard', label: 'Bảng xanh', isDark: true },
+  { id: 'oxy', label: 'Hệ trục Oxy', isDark: false },
+  { id: 'cornell', label: 'Giấy Cornell', isDark: false },
+  { id: 'small_grid', label: 'Ô ly nhỏ Toán', isDark: false },
+  { id: 'cream_ruled', label: 'Kẻ ngang vàng kem', isDark: false },
+  { id: 'graph_mm', label: 'Graph mm', isDark: false },
+  { id: 'split_ruled', label: 'Kẻ ngang 2 cột', isDark: false }
 ];
 
 export const PEN_SWATCHES = [
@@ -43,19 +58,20 @@ export class BoardEngine {
       title: 'Bài giảng mới',
       subject: 'Toán học',
       folder: '',
-      paperType: 'ruled', // ruled | grid | dot | blank | blackboard | greenboard
+      paperType: 'ruled', // ruled | grid | dot | blank | blackboard | greenboard | oxy | cornell | small_grid | cream_ruled | graph_mm | split_ruled
       showMarginTitle: true,
       pages: [this.createEmptyPage()]
     };
     this.pageIndex = 0;
 
-    this.tool = 'pen'; // pen | hand | select | eraser | laser | shape
+    this.tool = 'pen'; // pen | hand | select | eraser | laser | shape | tape
     this.selectSubMode = 'rect'; // rect | lasso | spacer1 | spacer2
     this.eraserMode = 'partial'; // partial | stroke
     this.eraserSize = 'medium'; // small | medium | large
     this.activeShapeId = null;
+    this.tapeColor = '#fde047';
 
-    this.penSlots = DEFAULT_PEN_SLOTS.map((p) => ({ ...p }));
+    this.penSlots = this.hydratePenSlots(DEFAULT_PEN_SLOTS);
     this.activeSlot = 0;
 
     this.settings = {
@@ -81,6 +97,8 @@ export class BoardEngine {
     this.activePointerId = null;
     this.currentStroke = null;
     this.shapeDraft = null;
+    this.tapeDraft = null;
+    this.tapeGesture = null;
     this.selectDraft = null;
     this.spacerStart = null;
     this.dragState = null;
@@ -114,6 +132,34 @@ export class BoardEngine {
 
   get activePen() {
     return this.penSlots[this.activeSlot];
+  }
+
+  hydratePenSlots(slots = DEFAULT_PEN_SLOTS) {
+    return DEFAULT_PEN_SLOTS.map((d, i) => {
+      const s = Array.isArray(slots) ? slots[i] : null;
+      return {
+        ...d,
+        ...(s || {}),
+        lineStyle: s?.lineStyle || d.lineStyle || 'solid'
+      };
+    });
+  }
+
+  setTapeColor(color) {
+    if (color) this.tapeColor = color;
+  }
+
+  revealAllTapes(reveal = true) {
+    const target = Boolean(reveal);
+    const tapes = this.page.objects.filter((o) => o.kind === 'tape');
+    if (!tapes.some((t) => Boolean(t.revealed) !== target)) return false;
+    this.snapshotPage();
+    for (const t of tapes) {
+      t.revealed = target;
+    }
+    this.renderInk();
+    this.notifyChanged();
+    return true;
   }
 
   setupCanvases() {
@@ -303,7 +349,9 @@ export class BoardEngine {
         ? '#171c21'
         : paperType === 'greenboard'
           ? '#164e3b'
-          : '#ffffff';
+          : paperType === 'cream_ruled'
+            ? '#fdf6e3'
+            : '#ffffff';
 
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, PAGE_W, PAGE_H);
@@ -330,6 +378,34 @@ export class BoardEngine {
         ctx.lineTo(PAGE_W, y);
         ctx.stroke();
       }
+    } else if (paperType === 'cream_ruled') {
+      const startY = showMargin ? 148 : 56;
+      const step = 42;
+      ctx.strokeStyle = '#e6dec8';
+      ctx.lineWidth = 1.2;
+      for (let y = startY; y < PAGE_H - 24; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+    } else if (paperType === 'split_ruled') {
+      const startY = showMargin ? 148 : 56;
+      const step = 42;
+      ctx.strokeStyle = '#dbe6f2';
+      ctx.lineWidth = 1.2;
+      for (let y = startY; y < PAGE_H - 24; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(PAGE_W / 2, 0);
+      ctx.lineTo(PAGE_W / 2, PAGE_H);
+      ctx.stroke();
     } else if (paperType === 'grid') {
       const step = 32;
       ctx.lineWidth = 1;
@@ -347,6 +423,172 @@ export class BoardEngine {
         ctx.lineTo(PAGE_W, y);
         ctx.stroke();
       }
+    } else if (paperType === 'small_grid') {
+      const step = 20;
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= PAGE_W; x += step) {
+        ctx.strokeStyle = x % 100 === 0 ? '#bfd1e5' : '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, PAGE_H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= PAGE_H; y += step) {
+        ctx.strokeStyle = y % 100 === 0 ? '#bfd1e5' : '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+    } else if (paperType === 'graph_mm') {
+      const step = 8;
+      for (let x = 0; x <= PAGE_W; x += step) {
+        if (x % 80 === 0) {
+          ctx.strokeStyle = '#8cc4b8';
+          ctx.lineWidth = 1.2;
+        } else if (x % 40 === 0) {
+          ctx.strokeStyle = '#c2e0d9';
+          ctx.lineWidth = 1;
+        } else {
+          ctx.strokeStyle = '#e6f2ef';
+          ctx.lineWidth = 0.8;
+        }
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, PAGE_H);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= PAGE_H; y += step) {
+        if (y % 80 === 0) {
+          ctx.strokeStyle = '#8cc4b8';
+          ctx.lineWidth = 1.2;
+        } else if (y % 40 === 0) {
+          ctx.strokeStyle = '#c2e0d9';
+          ctx.lineWidth = 1;
+        } else {
+          ctx.strokeStyle = '#e6f2ef';
+          ctx.lineWidth = 0.8;
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+    } else if (paperType === 'oxy') {
+      const cx = 560;
+      const cy = 790;
+      // 20px subtle sub-grid & 40px Cartesian grid centered on (cx, cy)
+      for (let x = cx % 20; x <= PAGE_W; x += 20) {
+        const isMajor = Math.abs(x - cx) % 40 === 0;
+        ctx.strokeStyle = isMajor ? '#e2e8f0' : '#f1f5f9';
+        ctx.lineWidth = isMajor ? 1 : 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, PAGE_H);
+        ctx.stroke();
+      }
+      for (let y = cy % 20; y <= PAGE_H; y += 20) {
+        const isMajor = Math.abs(y - cy) % 40 === 0;
+        ctx.strokeStyle = isMajor ? '#e2e8f0' : '#f1f5f9';
+        ctx.lineWidth = isMajor ? 1 : 0.8;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+      // X and Y axes
+      ctx.strokeStyle = '#334155';
+      ctx.fillStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(28, cy);
+      ctx.lineTo(PAGE_W - 28, cy);
+      ctx.moveTo(cx, PAGE_H - 28);
+      ctx.lineTo(cx, 28);
+      ctx.stroke();
+      // Arrowheads
+      ctx.beginPath();
+      ctx.moveTo(PAGE_W - 20, cy);
+      ctx.lineTo(PAGE_W - 34, cy - 6);
+      ctx.lineTo(PAGE_W - 34, cy + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, 20);
+      ctx.lineTo(cx - 6, 34);
+      ctx.lineTo(cx + 6, 34);
+      ctx.closePath();
+      ctx.fill();
+      // Tick marks every 40px along both axes
+      ctx.lineWidth = 1.5;
+      for (let x = cx % 40; x <= PAGE_W - 44; x += 40) {
+        if (x < 40 || x === cx) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - 5);
+        ctx.lineTo(x, cy + 5);
+        ctx.stroke();
+      }
+      for (let y = cy % 40; y <= PAGE_H - 44; y += 40) {
+        if (y < 44 || y === cy) continue;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, y);
+        ctx.lineTo(cx + 5, y);
+        ctx.stroke();
+      }
+      // Labels O, x, y
+      ctx.save();
+      ctx.fillStyle = '#334155';
+      ctx.font = 'italic 700 16px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('O', cx - 8, cy + 7);
+      ctx.fillText('x', PAGE_W - 22, cy + 10);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('y', cx + 12, 22);
+      ctx.restore();
+    } else if (paperType === 'cornell') {
+      const headerY = showMargin ? 112 : 84;
+      const summaryY = PAGE_H - 240; // 1340
+      const cueX = 320;
+      // Horizontal ruled lines in notes column and summary zone
+      ctx.strokeStyle = '#dbe6f2';
+      ctx.lineWidth = 1.2;
+      for (let y = headerY + 40; y < summaryY; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(cueX, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+      for (let y = summaryY + 40; y <= PAGE_H - 24; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(PAGE_W, y);
+        ctx.stroke();
+      }
+      // Cornell structural dividers
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (!showMargin) {
+        ctx.moveTo(0, headerY);
+        ctx.lineTo(PAGE_W, headerY);
+      }
+      ctx.moveTo(cueX, headerY);
+      ctx.lineTo(cueX, summaryY);
+      ctx.moveTo(0, summaryY);
+      ctx.lineTo(PAGE_W, summaryY);
+      ctx.stroke();
+      // Faint helper labels
+      ctx.save();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('Từ khóa', 24, headerY + 12);
+      ctx.fillText('Ghi chú', cueX + 20, headerY + 12);
+      ctx.fillText('Tóm tắt', 24, summaryY + 12);
+      ctx.restore();
     } else if (paperType === 'dot') {
       const step = 34;
       ctx.fillStyle = isDarkBoard ? 'rgba(255,255,255,0.22)' : '#94a3b8';
@@ -360,13 +602,20 @@ export class BoardEngine {
     }
 
     if (showMargin) {
-      // Red vertical margin line
-      ctx.strokeStyle = isDarkBoard ? 'rgba(248, 113, 113, 0.45)' : 'rgba(239, 68, 68, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(96, 0);
-      ctx.lineTo(96, PAGE_H);
-      ctx.stroke();
+      const omitRedMargin =
+        paperType === 'oxy' ||
+        paperType === 'cornell' ||
+        paperType === 'graph_mm' ||
+        paperType === 'split_ruled';
+      if (!omitRedMargin) {
+        // Red vertical margin line
+        ctx.strokeStyle = isDarkBoard ? 'rgba(248, 113, 113, 0.45)' : 'rgba(239, 68, 68, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(96, 0);
+        ctx.lineTo(96, PAGE_H);
+        ctx.stroke();
+      }
 
       // Dashed TITLE header band
       ctx.save();
@@ -381,9 +630,13 @@ export class BoardEngine {
       ctx.stroke();
       ctx.restore();
 
+      ctx.save();
       ctx.fillStyle = isDarkBoard ? 'rgba(226, 232, 240, 0.45)' : '#94a3b8';
       ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
       ctx.fillText('TITLE', 110, 68);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -391,10 +644,24 @@ export class BoardEngine {
 
   // ==================== STROKE & OBJECT RENDERING ====================
 
+  applyStrokeDash(ctx, stroke) {
+    const lw = Math.max(1, stroke.size || 1);
+    const style = stroke.lineStyle || 'solid';
+    if (style === 'dashed') {
+      ctx.setLineDash([Math.max(8, lw * 3.2), Math.max(6, lw * 2.2)]);
+    } else if (style === 'dotted') {
+      ctx.lineCap = 'round';
+      ctx.setLineDash([0.5, Math.max(5, lw * 2.3)]);
+    } else {
+      ctx.setLineDash([]);
+    }
+  }
+
   drawStroke(ctx, stroke) {
     const pts = stroke.points;
     if (!pts || pts.length === 0) return;
 
+    const lineStyle = stroke.lineStyle || 'solid';
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -404,6 +671,7 @@ export class BoardEngine {
     if (stroke.type === 'highlighter') {
       ctx.globalAlpha = 0.34;
       ctx.lineWidth = stroke.size;
+      this.applyStrokeDash(ctx, stroke);
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) {
@@ -418,6 +686,27 @@ export class BoardEngine {
     }
 
     if (stroke.type === 'calligraphy') {
+      if (lineStyle !== 'solid') {
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, Math.max(1, stroke.size / 2), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.lineWidth = Math.max(1, stroke.size * 1.1);
+          this.applyStrokeDash(ctx, stroke);
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            const midX = (pts[i - 1].x + pts[i].x) / 2;
+            const midY = (pts[i - 1].y + pts[i].y) / 2;
+            ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, midX, midY);
+          }
+          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
       // 45° chisel nib ribbon
       const half = Math.max(2, stroke.size * 0.9);
       const dx = half * Math.cos(Math.PI / 4);
@@ -448,35 +737,61 @@ export class BoardEngine {
     if (stroke.type === 'pencil') {
       ctx.globalAlpha = 0.78;
       ctx.lineWidth = Math.max(1.2, stroke.size * 0.92);
+      this.applyStrokeDash(ctx, stroke);
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) {
         ctx.lineTo(pts[i].x, pts[i].y);
       }
       ctx.stroke();
-      // Subtle grain pass
-      ctx.globalAlpha = 0.25;
-      ctx.setLineDash([1.5, 2.5]);
-      ctx.lineWidth = stroke.size * 1.25;
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
-    if (stroke.type === 'fountain' && pts.length > 2) {
-      // Variable-width calligraphic fountain pen using pressure & velocity
-      for (let i = 1; i < pts.length; i++) {
-        const p0 = pts[i - 1];
-        const p1 = pts[i];
-        const w = stroke.size * (p1.w || 1);
-        ctx.lineWidth = Math.max(0.8, w);
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
+      if (lineStyle === 'solid') {
+        // Subtle grain pass
+        ctx.globalAlpha = 0.25;
+        ctx.setLineDash([1.5, 2.5]);
+        ctx.lineWidth = stroke.size * 1.25;
         ctx.stroke();
       }
       ctx.restore();
       return;
+    }
+
+    if (stroke.type === 'fountain') {
+      if (lineStyle !== 'solid') {
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, Math.max(1, stroke.size / 2), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.lineWidth = Math.max(1, stroke.size);
+          this.applyStrokeDash(ctx, stroke);
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            const midX = (pts[i - 1].x + pts[i].x) / 2;
+            const midY = (pts[i - 1].y + pts[i].y) / 2;
+            ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, midX, midY);
+          }
+          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+      if (pts.length > 2) {
+        // Variable-width calligraphic fountain pen using pressure & velocity
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1];
+          const p1 = pts[i];
+          const w = stroke.size * (p1.w || 1);
+          ctx.lineWidth = Math.max(0.8, w);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
     }
 
     // Ballpoint or single-point dot
@@ -486,6 +801,7 @@ export class BoardEngine {
       ctx.arc(pts[0].x, pts[0].y, stroke.size / 2, 0, Math.PI * 2);
       ctx.fill();
     } else {
+      this.applyStrokeDash(ctx, stroke);
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) {
@@ -516,9 +832,59 @@ export class BoardEngine {
     return entry;
   }
 
+  drawTapeObject(ctx, tape) {
+    const b = this.getObjectBox(tape);
+    const color = tape.color || '#fde047';
+    ctx.save();
+    if (!tape.revealed) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = color;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      // Subtle diagonal tape stripe pattern
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(b.x, b.y, b.w, b.h);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+      ctx.lineWidth = 4;
+      for (let offset = -b.h; offset < b.w + b.h; offset += 14) {
+        ctx.beginPath();
+        ctx.moveTo(b.x + offset, b.y + b.h);
+        ctx.lineTo(b.x + offset + b.h, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Crisp border
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      // Subtle centered lock/reveal bar cue
+      const barW = Math.max(12, Math.min(36, b.w * 0.35));
+      const barH = 4;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.fillRect(b.x + (b.w - barW) / 2, b.y + (b.h - barH) / 2, barW, barH);
+    } else {
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = color;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
+    ctx.restore();
+  }
+
   drawObject(ctx, obj) {
     if (obj.kind === 'shape') {
       drawShapeObject(ctx, obj);
+    } else if (obj.kind === 'tape') {
+      this.drawTapeObject(ctx, obj);
     } else if (obj.kind === 'image') {
       const entry = this.getCachedImage(obj.src);
       if (entry.loaded) {
@@ -542,15 +908,19 @@ export class BoardEngine {
     for (const s of pg.strokes) {
       if (s.type === 'highlighter') this.drawStroke(ctx, s);
     }
-    // 2. Images & shapes
+    // 2. Non-tape objects (images & shapes)
     for (const obj of pg.objects) {
-      this.drawObject(ctx, obj);
+      if (obj.kind !== 'tape') this.drawObject(ctx, obj);
     }
     // 3. Regular ink strokes on top
     for (const s of pg.strokes) {
       if (s.type !== 'highlighter') this.drawStroke(ctx, s);
     }
-    // 4. Live current stroke
+    // 4. Tape objects above ink & images
+    for (const obj of pg.objects) {
+      if (obj.kind === 'tape') this.drawTapeObject(ctx, obj);
+    }
+    // 5. Live current stroke
     if (pg === this.page && this.currentStroke) {
       this.drawStroke(ctx, this.currentStroke);
     }
@@ -568,6 +938,17 @@ export class BoardEngine {
     // Live shape preview
     if (this.shapeDraft) {
       drawShapeObject(ctx, this.shapeDraft);
+    }
+
+    // Live tape preview
+    if (this.tapeDraft) {
+      this.drawTapeObject(ctx, this.tapeDraft);
+      ctx.save();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(this.tapeDraft.x, this.tapeDraft.y, this.tapeDraft.w, this.tapeDraft.h);
+      ctx.restore();
     }
 
     // Selection marquee / lasso
@@ -712,6 +1093,7 @@ export class BoardEngine {
       type: 'ballpoint',
       color: this.activePen.color,
       size: Math.max(2, this.activePen.size),
+      lineStyle: this.activePen.lineStyle || 'solid',
       points: pts
     });
     this.renderInk();
@@ -829,7 +1211,7 @@ export class BoardEngine {
       if (
         this.settings.penOnly &&
         e.pointerType === 'touch' &&
-        (this.tool === 'pen' || this.tool === 'eraser' || this.tool === 'shape')
+        (this.tool === 'pen' || this.tool === 'eraser' || this.tool === 'shape' || this.tool === 'tape')
       ) {
         return;
       }
@@ -846,6 +1228,10 @@ export class BoardEngine {
         // Double-tap / click on object in hand mode selects it for moving
         const hitObj = this.hitTestObject(pt);
         if (hitObj) {
+          if (hitObj.kind === 'tape') {
+            this.dragState = { mode: 'move', start: pt, origPt: pt, hitTape: hitObj, moved: false };
+            return;
+          }
           this.selectedIds = new Set([hitObj.id]);
           this.cb.onSelectionChange?.(1);
           this.dragState = { mode: 'move', start: pt, origBounds: this.getSelectionBounds(), moved: false };
@@ -859,6 +1245,15 @@ export class BoardEngine {
           sl: this.scroller.scrollLeft,
           st: this.scroller.scrollTop
         };
+        return;
+      }
+
+      if (activeTool === 'tape') {
+        this.clearSelection();
+        this.isDrawing = true;
+        const hitTape = this.hitTestTape(pt);
+        this.tapeGesture = { startPt: pt, curPt: pt, hitTape };
+        this.tapeDraft = null;
         return;
       }
 
@@ -947,6 +1342,7 @@ export class BoardEngine {
         type: pen.type,
         color: pen.color,
         size: pen.size,
+        lineStyle: pen.lineStyle || 'solid',
         points: [{ x: snapped.x, y: snapped.y, w: this.computePressureWeight(e, null, snapped), t: performance.now() }],
         rulerSnapped: snapped.snapped
       };
@@ -968,6 +1364,20 @@ export class BoardEngine {
       }
 
       if (this.dragState) {
+        if (this.dragState.hitTape && !this.dragState.moved) {
+          if (Math.hypot(pt.x - this.dragState.origPt.x, pt.y - this.dragState.origPt.y) < 6) {
+            return;
+          }
+          this.dragState.moved = true;
+          this.snapshotPage();
+          this.selectedIds = new Set([this.dragState.hitTape.id]);
+          this.cb.onSelectionChange?.(1);
+          this.dragState.origBounds = this.getSelectionBounds();
+          this.translateSelection(pt.x - this.dragState.origPt.x, pt.y - this.dragState.origPt.y);
+          this.dragState.start = pt;
+          this.renderInk();
+          return;
+        }
         const dx = pt.x - this.dragState.start.x;
         const dy = pt.y - this.dragState.start.y;
         if (this.dragState.mode === 'move') {
@@ -987,6 +1397,40 @@ export class BoardEngine {
 
       if (activeTool === 'laser') {
         this.pushLaserPoint(pt);
+        return;
+      }
+
+      if (this.tapeGesture) {
+        this.tapeGesture.curPt = pt;
+        const startPt = this.tapeGesture.startPt;
+        const dx = pt.x - startPt.x;
+        const dy = pt.y - startPt.y;
+        if (Math.hypot(dx, dy) >= 8) {
+          if (Math.abs(dy) < 34) {
+            this.tapeDraft = {
+              id: `tape_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'tape',
+              x: Math.min(startPt.x, pt.x),
+              y: startPt.y - 18,
+              w: Math.max(48, Math.abs(dx)),
+              h: 36,
+              color: this.tapeColor,
+              revealed: false
+            };
+          } else {
+            this.tapeDraft = {
+              id: `tape_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'tape',
+              x: Math.min(startPt.x, pt.x),
+              y: Math.min(startPt.y, pt.y),
+              w: Math.max(48, Math.abs(dx)),
+              h: Math.max(34, Math.abs(dy)),
+              color: this.tapeColor,
+              revealed: false
+            };
+          }
+          this.renderOverlay();
+        }
         return;
       }
 
@@ -1061,13 +1505,50 @@ export class BoardEngine {
       }
 
       if (this.dragState) {
+        const ds = this.dragState;
         this.dragState = null;
+        if (ds.hitTape && !ds.moved) {
+          if (e.type === 'pointerup') {
+            this.snapshotPage();
+            ds.hitTape.revealed = !ds.hitTape.revealed;
+            this.clearSelection();
+            this.renderInk();
+            this.notifyChanged();
+          }
+          return;
+        }
         this.notifyChanged();
         return;
       }
 
       if (!this.isDrawing) return;
       this.isDrawing = false;
+
+      if (this.tapeGesture) {
+        const gesture = this.tapeGesture;
+        const draft = this.tapeDraft;
+        this.tapeGesture = null;
+        this.tapeDraft = null;
+        if (e.type === 'pointerup') {
+          const dist = Math.hypot(gesture.curPt.x - gesture.startPt.x, gesture.curPt.y - gesture.startPt.y);
+          if (!draft && gesture.hitTape) {
+            this.snapshotPage();
+            gesture.hitTape.revealed = !gesture.hitTape.revealed;
+            this.renderInk();
+            this.notifyChanged();
+            return;
+          }
+          if (draft && dist >= 14) {
+            this.snapshotPage();
+            this.page.objects.push(draft);
+            this.renderInk();
+            this.notifyChanged();
+            return;
+          }
+        }
+        this.renderOverlay();
+        return;
+      }
 
       if (this.shapeDraft) {
         if (Math.hypot(this.shapeDraft.w, this.shapeDraft.h) > 12) {
@@ -1169,7 +1650,7 @@ export class BoardEngine {
       pg.strokes = pg.strokes.filter((s) => !s.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= r + s.size / 2));
       const beforeO = pg.objects.length;
       pg.objects = pg.objects.filter((o) => {
-        if (o.kind !== 'shape') return true;
+        if (o.kind !== 'shape' && o.kind !== 'tape') return true;
         const b = this.getObjectBox(o);
         return !(pt.x >= b.x - r && pt.x <= b.x + b.w + r && pt.y >= b.y - r && pt.y <= b.y + b.h + r);
       });
@@ -1198,6 +1679,13 @@ export class BoardEngine {
         }
       }
       pg.strokes = nextStrokes;
+      const beforeO = pg.objects.length;
+      pg.objects = pg.objects.filter((o) => {
+        if (o.kind !== 'tape') return true;
+        const b = this.getObjectBox(o);
+        return !(pt.x >= b.x - r && pt.x <= b.x + b.w + r && pt.y >= b.y - r && pt.y <= b.y + b.h + r);
+      });
+      if (pg.objects.length !== beforeO) changed = true;
     }
 
     if (changed) this.renderInk();
@@ -1214,9 +1702,24 @@ export class BoardEngine {
     };
   }
 
-  hitTestObject(pt) {
+  hitTestTape(pt) {
     const objs = this.page.objects;
     for (let i = objs.length - 1; i >= 0; i--) {
+      if (objs[i].kind !== 'tape') continue;
+      const b = this.getObjectBox(objs[i]);
+      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
+        return objs[i];
+      }
+    }
+    return null;
+  }
+
+  hitTestObject(pt) {
+    const hitTape = this.hitTestTape(pt);
+    if (hitTape) return hitTape;
+    const objs = this.page.objects;
+    for (let i = objs.length - 1; i >= 0; i--) {
+      if (objs[i].kind === 'tape') continue;
       const b = this.getObjectBox(objs[i]);
       if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) {
         return objs[i];
@@ -1316,6 +1819,10 @@ export class BoardEngine {
       o.y = b.y + (o.y - b.y) * scaleY;
       o.w *= scaleX;
       o.h *= scaleY;
+      if (o.kind === 'tape') {
+        o.w = Math.max(32, o.w);
+        o.h = Math.max(24, o.h);
+      }
     }
   }
 
@@ -1405,6 +1912,11 @@ export class BoardEngine {
 
   setTool(tool) {
     this.tool = tool;
+    if (this.tapeDraft || this.tapeGesture) {
+      this.tapeDraft = null;
+      this.tapeGesture = null;
+      this.renderOverlay();
+    }
     if (tool !== 'select') this.clearSelection();
     if (tool !== 'laser' && this.laserHover) {
       this.laserHover = null;
@@ -1413,6 +1925,7 @@ export class BoardEngine {
     const cursorMap = {
       pen: 'crosshair',
       shape: 'crosshair',
+      tape: 'crosshair',
       eraser: 'cell',
       hand: 'grab',
       select: 'default',
@@ -1435,8 +1948,9 @@ export class BoardEngine {
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     for (const s of pg.strokes) if (s.type === 'highlighter') this.drawStroke(ctx, s);
-    for (const o of pg.objects) this.drawObject(ctx, o);
+    for (const o of pg.objects) if (o.kind !== 'tape') this.drawObject(ctx, o);
     for (const s of pg.strokes) if (s.type !== 'highlighter') this.drawStroke(ctx, s);
+    for (const o of pg.objects) if (o.kind === 'tape') this.drawTapeObject(ctx, o);
     ctx.restore();
     this.dpr = prevDpr;
     return out;

@@ -1,11 +1,12 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "date": "30/12/2026",
-  "title": "Bản cập nhật MathInk v2.2.0",
+  "title": "Bản cập nhật MathInk v2.3.0",
   "changes": [
-    "Thêm nút + tạo trang mới ngay trên thanh công cụ và nút + Thêm trang tiếp theo ở cuối mỗi trang giấy",
-    "Bấm mũi tên > ở trang cuối sẽ tự động tạo thêm trang mới (giống quyển vở)",
-    "Bấm trực tiếp vào số trang (1/N) trên thanh tiêu đề để mở/ẩn nhanh danh sách tất cả các trang",
-    "Bỏ giới hạn số trang và tối ưu tải lười khi nhập PDF: mở file hàng trăm trang chỉ trong khoảng 1 giây, tự động in đủ toàn bộ số trang như Inkodo"
+    "Chọn kiểu nét bút (Nét liền, Đứt gạch, Đứt chấm) cho từng ô bút nhanh và tự động lưu",
+    "Mở rộng 12 mẫu giấy & bảng viết: bổ sung Hệ trục Oxy, Giấy Cornell, Ô ly nhỏ Toán, Kẻ ngang vàng kem, Graph mm và Kẻ ngang 2 cột",
+    "Công cụ Băng keo (T) che/mở đáp án trực tiếp trên trang với 3 màu và nút Mở/Che tất cả",
+    "Chế độ Chia đôi màn hình (Đề bài PDF bên trái — Bảng giải bên phải) hỗ trợ kéo chỉnh tỷ lệ và cắt câu hỏi trực tiếp sang bảng",
+    "Làm mới thanh công cụ gọn gàng theo từng cụm màu sắc, tách riêng cụm Hoàn tác / Làm lại ở góc dưới bên trái"
   ]
 }
