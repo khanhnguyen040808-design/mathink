@@ -1,12 +1,11 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "date": "30/12/2026",
-  "title": "Bản cập nhật MathInk v2.1.0",
+  "title": "Bản cập nhật MathInk v2.2.0",
   "changes": [
-    "Chuẩn hóa ký hiệu thuần toán KaTeX trong Đồ thị Oxy và Bảng biến thiên",
-    "Tinh gọn giao diện nút bấm, tự thu gọn thanh trang mở rộng tối đa không gian viết",
-    "Thêm chế độ Mở PDF viết trực tiếp nguyên trang (gạch chân, khoanh đáp án thẳng lên đề)",
-    "Sửa lỗi nút Mở PDF trong công cụ Cắt từng câu từ PDF",
-    "Thêm cửa sổ tự động thông báo cập nhật và danh sách thay đổi ngay trên App"
+    "Thêm nút + tạo trang mới ngay trên thanh công cụ và nút + Thêm trang tiếp theo ở cuối mỗi trang giấy",
+    "Bấm mũi tên > ở trang cuối sẽ tự động tạo thêm trang mới (giống quyển vở)",
+    "Bấm trực tiếp vào số trang (1/N) trên thanh tiêu đề để mở/ẩn nhanh danh sách tất cả các trang",
+    "Bỏ giới hạn số trang và tối ưu tải lười khi nhập PDF: mở file hàng trăm trang chỉ trong khoảng 1 giây, tự động in đủ toàn bộ số trang như Inkodo"
   ]
 }

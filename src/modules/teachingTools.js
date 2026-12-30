@@ -491,6 +491,31 @@ function splitTextIntoQuestions(rawText) {
   return clean.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
 }
 
+// ==================== LAZY PDF REGISTRY (INKODO-STYLE INSTANT LOAD) ====================
+
+const pdfRegistry = new Map(); // pdfKey -> Promise<PDFDocumentProxy>
+
+export function registerPdfBytes(pdfKey, bytes) {
+  if (!pdfRegistry.has(pdfKey)) {
+    const data = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes);
+    pdfRegistry.set(pdfKey, pdfjsLib.getDocument({ data }).promise);
+  }
+  return pdfRegistry.get(pdfKey);
+}
+
+export async function renderLazyPdfPage(pdfKey, pageNum, scale = 1.45) {
+  const pdfPromise = pdfRegistry.get(pdfKey);
+  if (!pdfPromise) return null;
+  const pdf = await pdfPromise;
+  const page = await pdf.getPage(pageNum);
+  const vp = page.getViewport({ scale });
+  const cv = document.createElement('canvas');
+  cv.width = vp.width;
+  cv.height = vp.height;
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  return cv.toDataURL('image/jpeg', 0.86);
+}
+
 export async function importDocumentToBoard(file, engine, { splitQuestions = false, onToast }) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
 
@@ -539,59 +564,70 @@ export async function importDocumentToBoard(file, engine, { splitQuestions = fal
 
   if (ext === 'pdf') {
     const buf = new Uint8Array(await file.arrayBuffer());
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    const total = Math.min(pdf.numPages, 15);
+    const pdfKey = `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const pdf = await registerPdfBytes(pdfKey, buf);
+    const total = pdf.numPages;
     const startIdx = engine.pageIndex;
+
+    if (!splitQuestions) {
+      // Instant lazy load: attach all pages immediately, render on demand when viewed
+      engine.doc.pdfFiles = engine.doc.pdfFiles || {};
+      engine.doc.pdfFiles[pdfKey] = buf;
+      for (let p = 1; p <= total; p++) {
+        if (p > 1) engine.addPage(false);
+        const pg = engine.doc.pages[startIdx + p - 1];
+        pg.pdfKey = pdfKey;
+        pg.pdfPageNum = p;
+        pg.bgImage = null;
+      }
+      engine.goToPage(startIdx);
+      engine.notifyChanged();
+      onToast?.(`Đã nhập đủ ${total} trang PDF!`);
+      return;
+    }
+
+    if (total > 10) onToast?.(`Đang tách ${total} trang PDF...`);
     for (let p = 1; p <= total; p++) {
       if (p > 1) engine.addPage(true);
+      if (total > 10 && p % 10 === 0) onToast?.(`Đang xử lý trang ${p}/${total}...`);
       const page = await pdf.getPage(p);
-      const vp = page.getViewport({ scale: 1.6 });
+      const vp = page.getViewport({ scale: 1.5 });
       const cv = document.createElement('canvas');
       cv.width = vp.width;
       cv.height = vp.height;
       await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
 
-      if (splitQuestions) {
-        // Slice page into top & bottom halves across pages with writing room below each
-        const halfH = Math.floor(cv.height / 2);
-        for (let part = 0; part < 2; part++) {
-          if (part === 1) engine.addPage(true);
-          const slice = document.createElement('canvas');
-          slice.width = cv.width;
-          slice.height = halfH;
-          slice.getContext('2d').drawImage(cv, 0, part * halfH, cv.width, halfH, 0, 0, cv.width, halfH);
-          const w = Math.min(PAGE_W - 160, slice.width);
-          const h = (slice.height / slice.width) * w;
-          engine.insertImage(slice.toDataURL('image/jpeg', 0.9), w, h, 108, 130);
-        }
-      } else {
-        const w = Math.min(PAGE_W - 140, cv.width);
-        const h = Math.min(PAGE_H - 180, (cv.height / cv.width) * w);
-        engine.insertImage(cv.toDataURL('image/jpeg', 0.9), w, h, 108, 130);
+      // Slice page into top & bottom halves across pages with writing room below each
+      const halfH = Math.floor(cv.height / 2);
+      for (let part = 0; part < 2; part++) {
+        if (part === 1) engine.addPage(true);
+        const slice = document.createElement('canvas');
+        slice.width = cv.width;
+        slice.height = halfH;
+        slice.getContext('2d').drawImage(cv, 0, part * halfH, cv.width, halfH, 0, 0, cv.width, halfH);
+        const w = Math.min(PAGE_W - 160, slice.width);
+        const h = (slice.height / slice.width) * w;
+        engine.insertImage(slice.toDataURL('image/jpeg', 0.86), w, h, 108, 130);
       }
     }
     engine.goToPage(startIdx);
-    onToast?.(`Đã nhập ${total} trang PDF${splitQuestions ? ' (tách sẵn chỗ chữa)' : ''}`);
+    onToast?.(`Đã tách đủ ${total} trang PDF (chừa sẵn chỗ chữa)`);
   }
 }
 
-// Direct full-bleed PDF annotation mode (Inkodo-style: each PDF page is the locked page background)
+// Direct full-bleed PDF annotation mode (Inkodo-style: instant open, lazy on-demand page render)
 export async function importPdfAsBackground(file, engine, { onToast }) {
   const buf = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-  const total = Math.min(pdf.numPages, 50);
-  onToast?.(`Đang mở đề PDF (${total} trang)...`);
+  const pdfKey = `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const pdf = await registerPdfBytes(pdfKey, buf);
+  const total = pdf.numPages;
   const pages = [];
   for (let p = 1; p <= total; p++) {
-    const page = await pdf.getPage(p);
-    const vp = page.getViewport({ scale: 1.55 });
-    const cv = document.createElement('canvas');
-    cv.width = vp.width;
-    cv.height = vp.height;
-    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
     pages.push({
-      id: `pdf_${Date.now()}_${p}`,
-      bgImage: cv.toDataURL('image/jpeg', 0.88),
+      id: `${pdfKey}_${p}`,
+      pdfKey,
+      pdfPageNum: p,
+      bgImage: null,
       strokes: [],
       objects: []
     });
@@ -602,10 +638,11 @@ export async function importPdfAsBackground(file, engine, { onToast }) {
     subject: engine.doc.subject || 'Toán học',
     paperType: 'blank',
     showMarginTitle: false,
+    pdfFiles: { [pdfKey]: buf },
     pages
   });
   engine.fitWidth();
-  onToast?.(`Đã mở ${total} trang PDF — viết thẳng lên đề!`);
+  onToast?.(`Đã mở đủ ${total} trang PDF — viết thẳng lên đề!`);
 }
 
 // ==================== 4. ANSWER CURTAIN ====================

@@ -13,6 +13,7 @@ import { GeometryToolkit } from './modules/geometryTools.js';
 import { openGraphModal, openBBTModal } from './modules/graphAndBBT.js';
 import {
   openFormulaModal, PdfCropperWidget, importDocumentToBoard, importPdfAsBackground,
+  registerPdfBytes, renderLazyPdfPage,
   AnswerCurtainWidget, CountdownTimerWidget, FloatingWebWidget, LectureRecorderWidget
 } from './modules/teachingTools.js';
 
@@ -80,6 +81,8 @@ const engine = new BoardEngine({
 });
 
 geoToolkit = new GeometryToolkit($('geometry-layer'), floatingLayer, engine);
+engine.pdfPageRenderer = renderLazyPdfPage;
+engine.pdfRestorer = registerPdfBytes;
 const pdfCropper = new PdfCropperWidget(floatingLayer, {
   onCropInsert: (url, w, h) => engine.insertImage(url, w, h),
   onToast: showToast
@@ -257,16 +260,20 @@ function updateHeaderAndSidebar(withThumbs = true) {
 }
 
 function renderSidebarPages() {
+  if ($('sidebar').classList.contains('collapsed')) return;
   const list = $('page-list');
   list.innerHTML = '';
   engine.doc.pages.forEach((pg, idx) => {
     const item = document.createElement('div');
     item.className = `page-thumb-item ${idx === engine.pageIndex ? 'active' : ''}`;
-    const src = engine.getPageThumbnail(idx);
+    const thumbHtml =
+      pg.pdfKey && !pg.bgImage
+        ? `<div class="page-thumb-placeholder">Trang ${idx + 1}</div>`
+        : `<img src="${engine.getPageThumbnail(idx)}" alt="Trang ${idx + 1}" />`;
     item.innerHTML = `
       <span class="page-thumb-num">${idx + 1}</span>
       <div class="page-thumb-card">
-        <img src="${src}" alt="Trang ${idx + 1}" />
+        ${thumbHtml}
         <div class="page-thumb-actions">
           <button class="thumb-act-btn dup" title="Nhân bản trang"><i data-lucide="copy"></i></button>
           <button class="thumb-act-btn del" title="Xóa trang"><i data-lucide="trash-2"></i></button>
@@ -672,7 +679,7 @@ function openSaveExportModal() {
   });
   modalRoot.querySelector('#sv-json').addEventListener('click', () => {
     syncMeta();
-    const blob = new Blob([JSON.stringify(engine.serializeDocument(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(engine.serializeDocument(true), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${engine.doc.title}.mathink`;
@@ -959,18 +966,44 @@ function openAccountModal() {
 
 $('btn-save').addEventListener('click', () => { closePopover(); openSaveExportModal(); });
 $('btn-doc-title').addEventListener('click', () => { closePopover(); openSaveExportModal(); });
+$('page-counter').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closePopover();
+  $('btn-toggle-sidebar').click();
+});
 $('btn-account').addEventListener('click', () => { closePopover(); openAccountModal(); });
 
 $('btn-toggle-sidebar').addEventListener('click', (e) => {
   const collapsed = $('sidebar').classList.toggle('collapsed');
   e.currentTarget.classList.toggle('active-soft', !collapsed);
+  if (!collapsed) renderSidebarPages();
 });
+
+function addNewPageAndScroll() {
+  engine.addPage(true);
+  $('stage-scroller').scrollTop = 0;
+  showToast(`Đã thêm trang ${engine.doc.pages.length}`);
+}
 
 $('btn-undo').addEventListener('click', () => engine.undo());
 $('btn-redo').addEventListener('click', () => engine.redo());
-$('btn-prev-page').addEventListener('click', () => engine.goToPage(engine.pageIndex - 1));
-$('btn-next-page').addEventListener('click', () => engine.goToPage(engine.pageIndex + 1));
-$('btn-add-page').addEventListener('click', () => engine.addPage(true));
+$('btn-prev-page').addEventListener('click', () => {
+  if (engine.pageIndex > 0) {
+    engine.goToPage(engine.pageIndex - 1);
+    $('stage-scroller').scrollTop = 0;
+  }
+});
+$('btn-next-page').addEventListener('click', () => {
+  if (engine.pageIndex >= engine.doc.pages.length - 1) {
+    addNewPageAndScroll();
+  } else {
+    engine.goToPage(engine.pageIndex + 1);
+    $('stage-scroller').scrollTop = 0;
+  }
+});
+$('btn-add-page').addEventListener('click', addNewPageAndScroll);
+$('btn-add-page-top').addEventListener('click', addNewPageAndScroll);
+$('btn-add-page-bottom').addEventListener('click', addNewPageAndScroll);
 
 $('btn-new-doc').addEventListener('click', () => {
   if (!confirm('Tạo bài giảng trắng mới? (Bài hiện tại vẫn giữ trong Thư viện nếu bạn đã lưu)')) return;
@@ -1113,7 +1146,7 @@ window.addEventListener('keydown', (e) => {
 
 // ==================== UPDATE NOTIFIER ====================
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const SEEN_VERSION_KEY = 'mathink_seen_version';
 let lastUpdateCheck = 0;
 let updateModalShownFor = null;

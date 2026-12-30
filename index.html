@@ -51,10 +51,13 @@
       <button class="doc-pill" id="btn-doc-title" title="Bấm để đổi tên bài giảng, chọn môn học hoặc xuất file">
         <span class="brand-dot" aria-hidden="true"></span>
         <span id="doc-title-text">Bài giảng mới</span>
-        <span class="page-counter" id="page-counter">(1/1)</span>
+        <span class="page-counter" id="page-counter" title="Bấm để mở/ẩn danh sách trang">(1/1)</span>
       </button>
-      <button class="tb-btn tb-sm" id="btn-next-page" title="Trang sau (PageDown)" aria-label="Trang sau">
+      <button class="tb-btn tb-sm" id="btn-next-page" title="Trang sau — ở trang cuối sẽ tự thêm trang mới (PageDown)" aria-label="Trang sau">
         <i data-lucide="chevron-right"></i>
+      </button>
+      <button class="tb-btn tb-sm" id="btn-add-page-top" title="Thêm trang mới" aria-label="Thêm trang mới">
+        <i data-lucide="plus"></i>
       </button>
     </div>
 
@@ -141,11 +144,17 @@
     <!-- Main Scrollable Board Viewport -->
     <main class="viewport" id="viewport">
       <div class="stage-scroller" id="stage-scroller">
-        <div class="page-frame" id="page-frame">
-          <canvas id="bg-canvas"></canvas>
-          <canvas id="ink-canvas"></canvas>
-          <canvas id="overlay-canvas"></canvas>
-          <div id="geometry-layer" class="geometry-layer"></div>
+        <div class="stage-column">
+          <div class="page-frame" id="page-frame">
+            <canvas id="bg-canvas"></canvas>
+            <canvas id="ink-canvas"></canvas>
+            <canvas id="overlay-canvas"></canvas>
+            <div id="geometry-layer" class="geometry-layer"></div>
+          </div>
+          <button class="btn-add-page-bottom" id="btn-add-page-bottom" title="Thêm một trang mới bên dưới">
+            <i data-lucide="plus"></i>
+            <span>Thêm trang tiếp theo</span>
+          </button>
         </div>
       </div>
 

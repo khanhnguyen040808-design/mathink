@@ -67,6 +67,9 @@ export class BoardEngine {
     };
 
     this.geometryRef = null; // linked to GeometryToolkit
+    this.pdfPageRenderer = null; // lazy PDF page renderer (pdfKey, pageNum) => Promise<dataUrl>
+    this.pdfRestorer = null; // restores pdfBytes into pdfRegistry on load
+    this._pdfInFlight = new Map();
 
     // Selection & clipboard
     this.selectedIds = new Set();
@@ -218,7 +221,38 @@ export class BoardEngine {
     this.pageIndex = idx;
     this.clearSelection();
     this.renderAll();
+    this.prefetchAdjacentPages();
     this.cb.onPageChange?.();
+  }
+
+  ensurePdfPageLoaded(pg) {
+    if (!pg || pg.bgImage || !pg.pdfKey || !pg.pdfPageNum || !this.pdfPageRenderer) {
+      return Promise.resolve(pg?.bgImage || null);
+    }
+    if (this._pdfInFlight.has(pg.id)) return this._pdfInFlight.get(pg.id);
+    const p = Promise.resolve(this.pdfPageRenderer(pg.pdfKey, pg.pdfPageNum))
+      .then((url) => {
+        this._pdfInFlight.delete(pg.id);
+        if (!url) return null;
+        pg.bgImage = url;
+        this.getCachedImage(url);
+        if (this.page === pg) this.renderPaper();
+        this.cb.onThumbnailDirty?.();
+        return url;
+      })
+      .catch(() => {
+        this._pdfInFlight.delete(pg.id);
+        return null;
+      });
+    this._pdfInFlight.set(pg.id, p);
+    return p;
+  }
+
+  prefetchAdjacentPages() {
+    const next = this.doc.pages[this.pageIndex + 1];
+    if (next?.pdfKey && !next.bgImage) {
+      setTimeout(() => this.ensurePdfPageLoaded(next), 120);
+    }
   }
 
   clearCurrentPage() {
@@ -248,6 +282,18 @@ export class BoardEngine {
         ctx.drawImage(entry.img, (PAGE_W - dw) / 2, (PAGE_H - dh) / 2, dw, dh);
       }
       ctx.restore();
+      return;
+    }
+
+    if (pg?.pdfKey && pg?.pdfPageNum) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Đang tải trang ${pg.pdfPageNum}...`, PAGE_W / 2, PAGE_H / 2);
+      ctx.restore();
+      if (ctx === this.bgCtx) this.ensurePdfPageLoaded(pg);
       return;
     }
 
@@ -1410,19 +1456,32 @@ export class BoardEngine {
     a.click();
   }
 
-  exportFullPDF(filename) {
+  async exportFullPDF(filename) {
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const pw = pdf.internal.pageSize.getWidth();
     const ph = pdf.internal.pageSize.getHeight();
-    this.doc.pages.forEach((pg, idx) => {
+    for (let idx = 0; idx < this.doc.pages.length; idx++) {
+      const pg = this.doc.pages[idx];
+      if (pg.pdfKey && !pg.bgImage) {
+        await this.ensurePdfPageLoaded(pg);
+      }
+      if (pg.bgImage) {
+        const entry = this.getCachedImage(pg.bgImage);
+        if (!entry.loaded) {
+          await new Promise((r) => {
+            entry.img.addEventListener('load', r, { once: true });
+            entry.img.addEventListener('error', r, { once: true });
+          });
+        }
+      }
       if (idx > 0) pdf.addPage();
       const cv = this.renderCompositePageToCanvas(pg, 1.35);
       pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pw, ph);
-    });
+    }
     pdf.save(`${filename || this.doc.title}.pdf`);
   }
 
-  serializeDocument() {
+  serializeDocument(forJsonFile = false) {
     return {
       id: this.doc.id,
       title: this.doc.title,
@@ -1430,10 +1489,13 @@ export class BoardEngine {
       folder: this.doc.folder,
       paperType: this.doc.paperType,
       showMarginTitle: this.doc.showMarginTitle,
+      pdfFiles: forJsonFile ? undefined : (this.doc.pdfFiles || null),
       thumbnail: this.getPageThumbnail(0),
       pages: this.doc.pages.map((p) => ({
         id: p.id,
-        bgImage: p.bgImage || null,
+        pdfKey: p.pdfKey || null,
+        pdfPageNum: p.pdfPageNum || null,
+        bgImage: (!forJsonFile && p.pdfKey) ? null : (p.bgImage || null),
         strokes: p.strokes,
         objects: p.objects
       }))
@@ -1441,6 +1503,12 @@ export class BoardEngine {
   }
 
   loadDocument(data) {
+    const pdfFiles = data.pdfFiles || {};
+    if (this.pdfRestorer) {
+      for (const [k, bytes] of Object.entries(pdfFiles)) {
+        if (bytes) this.pdfRestorer(k, bytes);
+      }
+    }
     this.doc = {
       id: data.id || null,
       title: data.title || 'Bài giảng mới',
@@ -1448,10 +1516,13 @@ export class BoardEngine {
       folder: data.folder || '',
       paperType: data.paperType || 'ruled',
       showMarginTitle: data.showMarginTitle !== false,
+      pdfFiles,
       pages:
         Array.isArray(data.pages) && data.pages.length
           ? data.pages.map((p) => ({
               id: p.id || `p_${Math.random().toString(36).slice(2, 7)}`,
+              pdfKey: p.pdfKey || null,
+              pdfPageNum: p.pdfPageNum || null,
               bgImage: p.bgImage || null,
               strokes: p.strokes || [],
               objects: p.objects || [],
@@ -1463,6 +1534,7 @@ export class BoardEngine {
     this.pageIndex = 0;
     this.clearSelection();
     this.renderAll();
+    this.prefetchAdjacentPages();
     this.cb.onDocumentLoaded?.();
   }
 
