@@ -72,10 +72,12 @@ app.whenReady().then(async () => {
     settled = true;
     win.loadURL(localUrl);
   };
-  const timer = setTimeout(fallbackToOffline, 4500);
-  win.webContents.once('did-finish-load', () => {
-    settled = true;
-    clearTimeout(timer);
+  const timer = setTimeout(fallbackToOffline, 10000);
+  win.webContents.once('dom-ready', () => {
+    if (win.webContents.getURL().startsWith(REMOTE_URL)) {
+      settled = true;
+      clearTimeout(timer);
+    }
   });
   win.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
     if (isMainFrame && code !== -3) {
