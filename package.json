@@ -1,6 +1,6 @@
 {
   "name": "mathink",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "description": "MathInk — Bảng viết tay Toán & Vật Lý miễn phí",
   "private": true,
   "type": "module",
@@ -46,7 +46,7 @@
       ]
     },
     "portable": {
-      "artifactName": "MathInk-v2.0-Windows-x64.exe"
+      "artifactName": "MathInk-v${version}-Windows-x64.exe"
     }
   }
 }

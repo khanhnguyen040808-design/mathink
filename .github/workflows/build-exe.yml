@@ -21,6 +21,19 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Read version & changelog
+        id: meta
+        shell: pwsh
+        run: |
+          $v = Get-Content public/version.json -Raw | ConvertFrom-Json
+          "version=$($v.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.version='$($v.version)';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+          $lines = @($v.changes | ForEach-Object { "- $_" })
+          $notes = ($lines -join "`n") + "`n`nWeb: https://mathink.pages.dev"
+          "notes<<EOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $notes | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "EOF" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -30,15 +43,14 @@ jobs:
       - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MathInk-Windows-x64-EXE
+          name: MathInk-v${{ steps.meta.outputs.version }}-Windows-x64
           path: release/*.exe
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0
-          name: MathInk v2.0 (Windows x64)
-          body: |
-            Bản chạy trên Windows x64.
-            Web: https://mathink.pages.dev
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: MathInk v${{ steps.meta.outputs.version }}
+          make_latest: true
+          body: ${{ steps.meta.outputs.notes }}
           files: release/*.exe
